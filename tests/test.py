@@ -3,12 +3,16 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from pypka import Titration
 from pypka.cli import read_settings
-from pypka.config import MCConfig
+from pypka.config import Config, MCConfig, PypKaConfig
+from pypka.mc.run_mc import MonteCarlo
+from pypka.titsite import Titsite
 
 FIXTURES = Path(__file__).resolve().parent
 ncpus = 4
@@ -123,6 +127,33 @@ def test_pka_reference_comparison(tmp_path):
         actual.write_text(row + "\n")
         with pytest.raises(AssertionError):
             check_output(actual, reference)
+
+
+def test_decimal_grid():
+    params = MCConfig()
+    params["pHstep"] = 0.2
+    params.set_pH_values({"pH": "-5,15"})
+    assert len(params.pH_values) == 101
+    assert params.pH_values[-1] == 15
+    params.set_pH_values({"pH": "0,0.35"})
+    assert params.pH_values == [0, 0.2, 0.4]
+
+
+def test_structure_pH_interpolation(monkeypatch):
+    params = MCConfig()
+    params.set_pH_values({"pH": "7,7.25"})
+    config = PypKaConfig("all")
+    config["structure_output"] = "model.pdb, 7.1, amber"
+    config.set_structure_output(params.pH_values)
+    monkeypatch.setattr(Config, "mc_params", params, raising=False)
+    site = Titsite(1, SimpleNamespace(chain="A", icodes={}))
+    mc = MonteCarlo.__new__(MonteCarlo)
+    mc.sites = [site]
+    mc.nsites = 1
+    mc.pH_values = params.pH_values
+    mc.avgs_all = np.array([[0.6], [0.4], [0.2]]) * params.mcsteps
+    mc.get_pkas()
+    assert site.pK == pytest.approx(7.05)
 
 
 class TestAPI(object):

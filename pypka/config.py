@@ -2,7 +2,8 @@ import os
 from copy import copy
 from pprint import pformat
 import logging
-from numpy import arange
+from decimal import Decimal
+from math import ceil
 from psutil import cpu_count
 
 from pypka.constants import IGNORED_PARAMS, MANDATORY_PARAMS
@@ -596,10 +597,7 @@ class MCConfig(ParametersDict):
         }
 
     def set_pH_values(self, parameters):
-        if "pH" in parameters:
-            pH = parameters["pH"]
-        else:
-            pH = "{}-{}".format(self.pHmin, self.pHmax)
+        pH = str(parameters.get("pH", f"{self.pHmin},{self.pHmax}"))
 
         pH_error_info = (
             "pH can be a single value or a range. "
@@ -609,7 +607,7 @@ class MCConfig(ParametersDict):
         )
 
         pH_parts = pH.split(",")
-        if len(pH_parts) == 1:
+        if len(pH_parts) == 1 and "-" in pH[1:]:
             pH_parts = pH.split("-")
         if len(pH_parts) == 2:
             self.pHmin = self.check_param_type("pHmin", pH_parts[0], float)
@@ -621,13 +619,12 @@ class MCConfig(ParametersDict):
                     'Input parameter "pH" is not correctly defined.\n '
                     "{0}".format(pH_error_info)
                 )
-            if diff % self.pHstep != 0:
-                self.pHmax += self.pHstep
-
-            pH_values = arange(self.pHmin, self.pHmax + 0.001, self.pHstep).tolist()
-            ndecimals = str(self.pHstep)[::-1].find(".")
-            self.pH_values = [round(pH, ndecimals + 1) for pH in pH_values]
-            self.pHmax = float(self.pH_values[-1])
+            # Cover the upper bound without adding a spurious step for decimal grids.
+            start = Decimal(str(self.pHmin))
+            step = Decimal(str(self.pHstep))
+            intervals = ceil((Decimal(str(self.pHmax)) - start) / step)
+            self.pH_values = [float(start + i * step) for i in range(intervals + 1)]
+            self.pHmax = self.pH_values[-1]
         elif len(pH_parts) == 1:
             pH = self.check_param_type("pH", pH, float)
             self.pH_values = [pH]

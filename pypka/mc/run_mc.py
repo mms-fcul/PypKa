@@ -97,7 +97,6 @@ class MonteCarlo:
     def run(self):
         """Run a MC sim"""
         params = Config.mc_params
-        self.dpH = params["pHstep"]
         self.pH_values = params.pH_values
 
         if Config.pypka_params.save_mc_energies:
@@ -157,7 +156,12 @@ class MonteCarlo:
 
             if pHstep > 0:
                 pKs = calcpKhalfs(
-                    pH, self.nsites, ph_avgs_prots, prev_prots, pKs, self.dpH
+                    pH,
+                    self.nsites,
+                    ph_avgs_prots,
+                    prev_prots,
+                    pKs,
+                    pH - self.pH_values[pHstep - 1],
                 )
 
             prev_prots = ph_avgs_prots[:]

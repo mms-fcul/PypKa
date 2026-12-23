@@ -166,6 +166,8 @@ Monte Carlo Parameters
 
 .. object:: pHstep=0.25 (float)
 
-   In case a pH range was provided :py:data:`pH`, the pH step of said
-   range is :py:data:`pHstep`
+   For a pH range, sampling starts at the lower bound and stops at the
+   first step at or above the upper bound. A requested structure at an
+   intermediate pH adds a sample. Interpolation uses the actual spacing
+   between consecutive samples.
     
