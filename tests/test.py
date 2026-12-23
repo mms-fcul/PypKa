@@ -156,6 +156,51 @@ def test_structure_pH_interpolation(monkeypatch):
     assert site.pK == pytest.approx(7.05)
 
 
+def test_workspace_preserves_inputs(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    settings = FIXTURES / "ktp/ktp_pdb_allsites/parameters.dat"
+    _, _, params = read_settings(settings)
+    original = (settings.parent / params["structure"]).read_bytes()
+    Path("input.pdb").write_bytes(original)
+    Path("TMP.pdb").write_text("keep")
+    params.update(
+        structure="input.pdb",
+        ncpus=1,
+        save_pdb="prepared.pdb",
+        pdb2pqr_inputfile=str(tmp_path / "TMP.pdb"),
+    )
+    Titration(params, run="preprocess")
+    assert Path.cwd() == tmp_path
+    assert Path("input.pdb").read_bytes() == original
+    assert Path("TMP.pdb").read_text() == "keep"
+    assert Path("prepared.pdb").stat().st_size > 0
+    assert set(tmp_path.iterdir()) == {
+        tmp_path / name for name in ("input.pdb", "TMP.pdb", "prepared.pdb")
+    }
+    Path("alias.pdb").symlink_to("input.pdb")
+    params["save_pdb"] = "alias.pdb"
+    with pytest.raises(ValueError, match="overwrite input"):
+        Titration(params, run="preprocess")
+    assert Path("input.pdb").read_bytes() == original
+
+
+def test_workspace_cleanup_after_failure(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _, _, params = read_settings(FIXTURES / "ktp/ktp_gro/parameters.dat")
+    workspaces = []
+
+    def fail(*args):
+        workspaces.append(Path.cwd())
+        Path("partial.pdb").touch()
+        raise RuntimeError("preprocessing failed")
+
+    monkeypatch.setattr(Titration, "preprocessing", fail)
+    with pytest.raises(RuntimeError, match="preprocessing failed"):
+        Titration(params)
+    assert Path.cwd() == tmp_path
+    assert not workspaces[0].exists()
+
+
 class TestAPI(object):
     @pytest.mark.parametrize("value", ["8,2", "7,8,9"])
     def test_invalid_ph_range(self, value):

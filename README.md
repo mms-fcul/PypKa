@@ -50,6 +50,14 @@ CLI tests run in temporary directories and compare against the checked-in
 `pKas.out` and structure files beside each case's `parameters.dat`. Review
 changes to those references separately from changes to the calculation.
 
+## Calculation files
+
+Input and output paths are relative to the caller's working directory.
+Each calculation uses a private temporary directory for intermediate files.
+Debug mode keeps it in a `pypka-*` subdirectory and logs its location.
+Because the external tools use the process working directory, use separate
+processes for concurrent calculations and distinct paths for requested outputs.
+
 ## Contributing
 
 Contributions are encouraged, and they are greatly appreciated!

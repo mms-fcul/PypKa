@@ -356,6 +356,7 @@ class PypKaConfig(ParametersDict):
             self["ncpus"] = 1
 
     def set_radii_charges_paths(self):
+        self.ffs_dir = os.path.abspath(self.ffs_dir)
         file_path = os.path.join(self["ffs_dir"], self["ffID"])
         if not self["f_crg"]:
             self["f_crg"] = "{}/DataBaseT.crg".format(file_path)

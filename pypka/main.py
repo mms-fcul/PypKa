@@ -1,5 +1,8 @@
 import os
 import json
+from contextlib import contextmanager, nullcontext
+from tempfile import TemporaryDirectory, mkdtemp
+from threading import Lock
 from delphi4py import DelPhi4py
 from pdbmender.formats import gro2pdb, get_grobox_size, get_chains_from_file
 from pdbmender.utils import identify_tit_sites
@@ -39,6 +42,48 @@ ch.setFormatter(formatter)
 logger.addHandler(ch)
 
 
+_calculation_lock = Lock()
+
+
+@contextmanager
+def _workspace(params, debug):
+    # PDBmender and DelPhi also create files relative to the process directory.
+    inputs = ("f_in", "f_crg", "f_siz", "load_mc_energies")
+    outputs = (
+        "f_out",
+        "f_prot_out",
+        "f_all_prot_out",
+        "f_structure_out",
+        "coupled_sites_output",
+        "save_pdb",
+        "save_mc_energies",
+    )
+    for key in inputs + outputs:
+        if params[key]:
+            params[key] = os.path.abspath(params[key])
+    sources = [params[k] for k in inputs if params[k] and os.path.exists(params[k])]
+    for key in outputs:
+        path = params[key]
+        if not path or not os.path.exists(path):
+            continue
+        if any(os.path.samefile(path, source) for source in sources):
+            raise ValueError(f"{key} would overwrite input {path}")
+
+    original = os.getcwd()
+    if debug:
+        directory = nullcontext(mkdtemp(prefix="pypka-", dir=original))
+    else:
+        directory = TemporaryDirectory(prefix="pypka-")
+    with directory as workspace:
+        if debug:
+            logger.info("Keeping debug files in %s", workspace)
+        os.chdir(workspace)
+        try:
+            yield
+        finally:
+            os.chdir(original)
+
+
 class Titration:
     """
     Main PypKa class
@@ -61,21 +106,23 @@ class Titration:
             debug (boolean, optional): debug mode switch. Defaults to False.
         """
         self.molecules = {}
-        self.__parameters = Config.storeParams(self, debug, parameters, sites)
         self.pKas = {}
         self.isoelectric_point = None
         self.isoelectric_point_limit = None
 
-        if (
-            Config.pypka_params["load_mc_energies"]
-            or Config.pypka_params["load_mc_energies_dict"]
-        ):
-            self.mc_only_run()
-        else:
-            self.normal_run(sites, fixed_sites, run)
+        with _calculation_lock:
+            self.__parameters = Config.storeParams(self, debug, parameters, sites)
+            with _workspace(Config.pypka_params, debug):
+                if (
+                    Config.pypka_params["load_mc_energies"]
+                    or Config.pypka_params["load_mc_energies_dict"]
+                ):
+                    self.mc_only_run()
+                else:
+                    self.normal_run(sites, fixed_sites, run)
 
-        print("Results")
-        print(self)
+            print("Results")
+            print(self)
 
     def normal_run(self, sites, fixed_sites, run):
         print("Start Preprocessing")
