@@ -1,298 +1,237 @@
+import os
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from contextvars import ContextVar
+from copy import copy
 from datetime import datetime, timedelta
-from multiprocessing import get_context
-from sys import stdout
-from time import time
+from functools import partial
+from operator import itemgetter
+from pathlib import Path
+from queue import SimpleQueue
+from tempfile import mkdtemp
+from time import monotonic
 
-from pypka.config import Config
-from pypka.mc.mc import MCrun
+import numpy as np
+from delphi4py import DelPhi4py
 
+from pypka.constants import KBOLTZ
+from pypka.log import checkDelPhiErrors
+from pypka.mc.mc import interaction_rows, prepare_mc, sample_chunks, sample_mc
 
-def _get_mp_context():
-    """Return the multiprocessing context used to spawn the worker processes.
-
-    The workers rely on inheriting the module level state held in Config,
-    which is only possible with the "fork" start method. Python 3.14 changed
-    the default start method on Linux to "forkserver", hence the explicit
-    request. Platforms without "fork" fall back to the default context.
-    """
-    try:
-        return get_context("fork")
-    except ValueError:
-        return get_context()
+# Each DelPhi process installs its own solver job.
+_worker = ContextVar("worker")
 
 
-MP_CONTEXT = _get_mp_context()
+def _initialize_worker(job):
+    _worker.set(job)
 
 
-def configRefresh(configs, pb_time, njobs):
-    configs.pb_time = pb_time
-    configs.njobs = njobs
+def _execute(argument):
+    return _worker.get()(argument)
 
 
-def printTimeLeft(time1, time2, message):
-    Config.parallel_params.njobs.value -= 1
-    njobs = Config.parallel_params.njobs.value
-    total_jobs = Config.parallel_params.total_jobs
-    step = total_jobs - njobs
-    Config.parallel_params.pb_time.append(time2 - time1)
-    pb_time = Config.parallel_params.pb_time
-    left = sum(pb_time) / len(pb_time) * njobs / Config.pypka_params["ncpus"]
-    if left > 3600:
-        left_time = "~{0}h".format(int(left / 3600.0))
-    elif left > 60:
-        left_time = "~{0}m".format(int(left / 60.0))
-    else:
-        left_time = "{0}s".format(int(left))
-
-    end = datetime.now() + timedelta(seconds=left)
-    end_time = end.strftime("%H:%M:%S %d/%m/%Y")
-
-    stdout.write(
-        "\r{0} "
-        "Run {1:5} of {2:<10} "
-        "Ends in {3:5} at {4:5}".format(message, step, total_jobs, left_time, end_time)
+def _progress(label, completed, total, start):
+    remaining = (monotonic() - start) * (total - completed) / completed
+    end = datetime.now() + timedelta(seconds=remaining)
+    print(
+        f"\r{label} Run {completed:5} of {total:<10} "
+        f"Ends in {timedelta(seconds=round(remaining))} at {end:%H:%M:%S %d/%m/%Y}",
+        end="",
+        flush=True,
     )
-    stdout.flush()
 
 
-def startPoolProcesses(  # noqa: C901
-    targetFunction,
-    iterable_job_arguments_list,
-    ncpus,
-    assign="distributed",
-    merged_results=False,
-):
-    """Start a pool of ncpus processes that execute the targetFunction
-    with the argument iterable_job_arguments_list
+def run_jobs(config, job, arguments, label=None, *, processes=False):
+    """Use threads for GIL-free kernels and isolated processes for DelPhi."""
+    count = len(arguments)
+    workers = min(config.pypka_params.ncpus, count)
+    if not workers:
+        return []
 
-    Args:
-      targetFunction (function): function to be execute in each process
-      iterable_job_arguments_list (iterable): object enumerating
-        the arguments to be passed to the targetFunction.
-        when using assing='ordered', it can not be a generator
-      ncpus  (int): number of processes to launch
-      assign (str): mode to split the jobs among processes
-        Example: iterable_job_arguments_list = [0, 1, 2, 3, 4], ncpus = 2
-        'distributed' p0 = [0, 2, 4] p1 = [1, 3]
-        'ordered' p0 = [0, 1, 2] p1 = [3, 4]
+    start = monotonic()
+    if workers == 1:
+        results = []
+        for index, argument in enumerate(arguments):
+            results.append(job(argument))
+            if label:
+                _progress(label, index + 1, count, start)
+        return results
 
-    Ensures:
-      unpacked_results (list): list of lists containing the returned
-        results from the executed jobs. the order is dependent
-        only on $assign and $ncpus but not on the execution time.
-    """
-    jobs = [[] for i in range(ncpus)]
-    results = []
-    i = -1
-    if assign == "distributed":
-        Config.parallel_params.njobs = 0
-        for tautomer in iterable_job_arguments_list:
-            i += 1
-            jobs[i % ncpus].append(i)
-            Config.parallel_params.njobs += 1
-    elif assign == "ordered":
-        max_njobs = int(len(iterable_job_arguments_list) / ncpus)
-        ncores_extra_load = len(iterable_job_arguments_list) % ncpus
-        core = 0
-        core_jobs = 0
-        extra_load = False
-        Config.parallel_params.njobs = 0
-        for tautomer in iterable_job_arguments_list:
-            i += 1
-            if core_jobs == max_njobs:
-                if ncores_extra_load > core and not extra_load:
-                    core_jobs -= 1
-                    extra_load = True
-                else:
-                    core_jobs = 0
-                    core += 1
-                    extra_load = False
-            jobs[core].append(i)
-            core_jobs += 1
-            Config.parallel_params.njobs += 1
-        if Config.debug:
-            print(
-                "max_njobs = {}, ncores_extra_load = {}".format(
-                    max_njobs, ncores_extra_load
-                )
-            )
-
-    Config.parallel_params.total_jobs = Config.parallel_params.njobs
-    pb_time = MP_CONTEXT.Manager().list()
-    njobs = MP_CONTEXT.Value("i", Config.parallel_params.njobs, lock=False)
-    Config.parallel_params.njobs = njobs
-
-    if Config.debug:
-        print("ncpus = {}, njobs = {}".format(ncpus, Config.parallel_params.njobs))
-        for i, job in enumerate(jobs):
-            print("ncore {}: njobs = {}".format(i, len(job)))
-
-    with MP_CONTEXT.Pool(
-        processes=ncpus,
-        initializer=configRefresh,
-        initargs=(Config.parallel_params, pb_time, njobs),
-    ) as pool:
-        for job in jobs:
-            result = pool.apply_async(targetFunction, args=(job,))
-            results.append(result)
-            # Easier debug of the loop but fails afterwards
-            # targetFunction(job)
-
-        pool.close()
-        pool.join()
-    # print('exit')
-    # exit()
-
-    unpacked_results = []
-    for results_percore in results:
-        result = results_percore.get()
-        if merged_results:
-            unpacked_results += result
-        else:
-            unpacked_results.append(result)
-    return unpacked_results
-
-
-def runDelPhiSims(job_list):
-    """Run sets of simulations of tautomers included in job_list
-
-    Args:
-      job_list (list): list of tautomer numbers to be analysed.
-        The use of numbers is needed since class objects
-        can not be pickled and therefore can not be parsed
-        in multiprocessing.
-
-    Ensures:
-      results (list)
-        tauname (str):   the tautomer name
-        sitenum (int):   site id number
-        esolvM  (float): the Molecule solvation energy
-        sitpotM (list):  the site potential in the Molecule
-          the index corresponds to the atoms in the site
-        esolvS  (float): the Site solvation energy
-        sitpotS (list):  the site potential in the Site
-          the index corresponds to the atoms in the site
-    """
-
-    results = []
-    for tau_number in job_list:
-        time1 = time()
-        tauname, sitenum, chain, esolvM, sitpotM, esolvS, sitpotS = calcPotential(
-            tau_number
+    if processes:
+        executor = ProcessPoolExecutor(
+            max_workers=workers,
+            mp_context=config.mp_context,
+            initializer=_initialize_worker,
+            initargs=(job,),
         )
-        results.append([tauname, sitenum, esolvM, sitpotM, esolvS, sitpotS])
-        time2 = time()
+        job = _execute
+    else:
+        executor = ThreadPoolExecutor(max_workers=workers)
+    with executor as pool:
+        if not label:
+            return list(pool.map(job, arguments))
+        pending = {pool.submit(job, arg): i for i, arg in enumerate(arguments)}
+        results = [None] * count
+        for completed, future in enumerate(as_completed(pending), 1):
+            results[pending[future]] = future.result()
+            _progress(label, completed, count, start)
+        return results
 
-        message = "PB Runs: {:1} {:3} {:<10} ".format(chain, tauname, sitenum)
 
-        printTimeLeft(time1, time2, message)
-
-    return results
-
-
-def calcPotential(taut):
-    """Run two DelPhi simulations: one for the tautomer and
-    other for the same tautomer when all other sites are neutral.
-
-    Args:
-      taut (int): number of the tautomer
-
-    Ensures:
-      tauname (str):   the tautomer name
-      sitenum (int):   site id number
-      esolvM  (float): the Molecule solvation energy
-      sitpotM (list):  the site potential in the Molecule
-        the index corresponds to the atoms in the site
-      esolvS  (float): the Site solvation energy
-      sitpotS (list):  the site potential in the Site
-        the index corresponds to the atoms in the site
-    """
-    # get the tautomer object from the tautomer number
-    # transformation needed due to multiprocessing
-    taut = Config.parallel_params.all_tautomers_order[taut]
-
-    # Whole Molecule with zero charge except for the tautomer being evaluated
-    e_solvationM, sitpotM = taut.CalcPotentialTitratingMolecule()
-
-    if Config.debug:
-        print(("finished Whole Molecule", taut.name, e_solvationM))
-
-    # Single Site Tautomer
-    e_solvationS, sitpotS = taut.CalcPotentialTautomer()
-
-    if Config.debug:
-        print(("finished Tautomer", taut.name, e_solvationS))
-
-    return (
-        taut.name,
-        taut.getSiteResNumber(),
-        taut.molecule.chain,
-        e_solvationM,
-        sitpotM,
-        e_solvationS,
-        sitpotS,
+def create_solver(config, pdb_file):
+    params = config.delphi_params
+    logfile = "LOG_readFiles"
+    solver = DelPhi4py(
+        config.pypka_params.f_crg,
+        config.pypka_params.f_siz,
+        pdb_file,
+        igrid=params.gsize,
+        scale=params.scaleM,
+        precision=params.precision,
+        epsin=params.epsin,
+        epsout=params.epssol,
+        conc=params.ionicstr,
+        ibctyp=params.bndcon,
+        res2=params.maxc,
+        nlit=params.nlit,
+        nonit=params.nonit,
+        relfac=0.0,
+        relpar=0.0,
+        pbx=params.pbx,
+        pby=params.pby,
+        isurftype=params.nanoshaper,
+        debug=config.debug,
+        outputfile=logfile,
     )
+    checkDelPhiErrors(logfile, "readFiles", config.debug)
+    return solver
 
 
-def runInteractionCalcs(job_list):
-    """Run interaction calculations between
-    sites in job_list
+class _PBJob:
+    def __init__(self, tautomers, pdb_content, solver):
+        self.tautomers = tautomers
+        self.pdb_content = pdb_content
+        self.solver = solver
 
-    Args:
-      job_list (list)
-        interaction_number (int): interaction number to be analysed.
-          The use of numbers is needed since class objects
-          can not be pickled and therefore can not be parsed
-          in multiprocessing.
-
-    Ensures:
-      results (list)
-        interaction_energies (str): .dat formatted energy
-          interactions between all tautomers of two sites
-    """
-    results = []
-    for interaction_number in job_list:
-        site1, site2 = Config.parallel_params.site_interactions[interaction_number]
-        interaction_energies = site1.calc_interaction_between(site2)
-        results += interaction_energies
-    return results
+    def __call__(self, index):
+        tautomer = copy(self.tautomers[index])
+        if self.solver is None:
+            # DelPhi owns ctypes pointers. Rebuild it once per child, with
+            # private filenames for identical residue numbers across chains.
+            os.chdir(mkdtemp(prefix="pb-", dir=os.getcwd()))
+            pdb_file = "delphi_in_stmod.pdb"
+            Path(pdb_file).write_bytes(self.pdb_content)
+            self.solver = create_solver(tautomer.molecule.config, pdb_file)
+        energy_m, potential_m = tautomer.CalcPotentialTitratingMolecule(self.solver)
+        energy_s, potential_s = tautomer.CalcPotentialTautomer(self.solver)
+        return energy_s, potential_s, energy_m, potential_m
 
 
-def parallelMCrun(i):
-    params = Config.mc_params
-    parallel_params = Config.parallel_params
-    pH = params.pH_values[i]
+def run_pb(config, tautomers, pdb_content, solver):
+    serial = min(config.pypka_params.ncpus, len(tautomers)) == 1
+    job = _PBJob(tautomers, pdb_content, solver if serial else None)
+    return run_jobs(config, job, range(len(tautomers)), "PB Runs:", processes=True)
 
-    sites = Config.parallel_params.all_sites
-    nsites = len(sites)
 
-    avgs, pmean, count, cur_states, coupled = MCrun(
-        nsites,
-        parallel_params.npossible_states,
-        parallel_params.possible_states_g,
-        parallel_params.possible_states_occ,
-        parallel_params.interactions,
-        parallel_params.interactions_look,
-        params["mcsteps"],
-        params["eqsteps"],
-        params["seed"],
-        params["couple_min"],
-        pH,
+def _interaction_block(site, states, references, charges):
+    """Project all states onto just the atoms contributing to this site's rows."""
+    # Match Molecule.getAtomsList order, including for non-contiguous atom IDs.
+    molecule = site.molecule
+    ids = sorted(site.getAtomNumbersList())
+    positions = [molecule.getArrayPosition(i) for i in ids]
+    names = [molecule.atoms[i] for i in ids]
+    delta_q = np.array(
+        [
+            [charges[pos] - tau.getCharge(name) for pos, name in zip(positions, names)]
+            for tau in site.getOrderedTautomersList()
+        ],
+        dtype=np.float64,
     )
-    return (avgs, count, pmean, cur_states, coupled)
+    delta_phi = np.empty((len(states), len(ids)), dtype=np.float64)
+    if positions:
+        select = itemgetter(*positions)
+        for i, (tau, ref) in enumerate(zip(states, references)):
+            delta_phi[i] = select(ref.sitpotM)
+            delta_phi[i] -= select(tau.sitpotM)
+    delta_q.flags.writeable = False
+    delta_phi.flags.writeable = False
+    return site.getRefProtState(), delta_q, delta_phi
 
 
-def runMCCalcs(job_list):
-    results = []
+def _interaction_job(signs, temperature, blocks):
+    return [interaction_rows(signs, KBOLTZ, temperature, *block) for block in blocks]
 
-    for pH_index in job_list:
-        time1 = time()
-        mc_output = parallelMCrun(pH_index)
-        results.append(mc_output)
-        time2 = time()
 
-        message = "MC"
+def run_interactions(config, sites):
+    """Compute disjoint row blocks with shared, read-only inputs."""
+    states = [tau for site in sites for tau in site.getOrderedTautomersList()]
+    references = [tau.site.ref_tautomer for tau in states]
+    signs = np.array([tau.site.getRefProtState() for tau in states], dtype=np.intc)
+    signs.flags.writeable = False
+    blocks = [
+        _interaction_block(
+            site, states, references, config.delphi_params.reference_charges
+        )
+        for site in sites
+    ]
+    return _interaction_rows(config, signs, blocks)
 
-        printTimeLeft(time1, time2, message)
 
+def _interaction_rows(config, signs, blocks):
+    job = partial(_interaction_job, signs, config.pypka_params.temp)
+    # Small kernels cost less than thread dispatch. Batch adjacent sites and
+    # budget roughly a million atom products per worker before adding threads.
+    products = len(signs) * sum(q.size for _, q, _ in blocks)
+    workers = min(config.pypka_params.ncpus, products // 1_000_000)
+    if workers < 2:
+        return job(blocks)
+    size = (len(blocks) + workers - 1) // workers
+    batches = [blocks[i : i + size] for i in range(0, len(blocks), size)]
+    return [row for batch in run_jobs(config, job, batches) for row in batch]
+
+
+def _schedule_chains(chains, workers):
+    """Requeue each unfinished pH only after its previous slice has stopped."""
+    start = monotonic()
+    results = [None] * len(chains)
+    completed = 0
+    done = SimpleQueue()
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+
+        def submit(i):
+            future = pool.submit(next, chains[i])
+            future.add_done_callback(lambda f: done.put((i, f)))
+
+        for i in range(len(chains)):
+            submit(i)
+        while completed < len(chains):
+            i, future = done.get()
+            result = future.result()
+            if result is None:
+                submit(i)
+            else:
+                results[i] = result
+                completed += 1
+                _progress("MC", completed, len(chains), start)
     return results
+
+
+def run_mc(config, energies):
+    params = config.mc_params
+    prepared = prepare_mc(**energies, couple_min=params.couple_min)
+    workers = config.pypka_params.ncpus
+    count = len(params.pH_values)
+    args = prepared, params.mcsteps, params.eqsteps, params.seed
+    # Only split the last full wave and the uneven tail. Earlier waves can
+    # already fill the pool, and short slices cost more to dispatch than save.
+    tail = count % workers
+    chunk = max(1024, (params.mcsteps + 15) // 16)
+    if count > workers and tail and chunk < params.mcsteps:
+        split_at = count - workers - tail
+        chains = [
+            sample_chunks(*args, ph, params.mcsteps if i < split_at else chunk)
+            for i, ph in enumerate(params.pH_values)
+        ]
+        results = _schedule_chains(chains, workers)
+    else:
+        results = run_jobs(config, partial(sample_mc, *args), params.pH_values, "MC")
+    return results, zip(prepared.pair1, prepared.pair2)

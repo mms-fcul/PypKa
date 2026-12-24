@@ -15,7 +15,10 @@ General Parameters
 
    :optional: No
 
-   Number of CPUs to use in the calculations
+   Maximum worker count. ``-1`` selects the physical CPU count. ``1`` runs
+   serially. DelPhi uses separate processes for tautomers. Interaction
+   blocks and Monte Carlo pH values use threads with shared read-only
+   inputs. Small interaction workloads run serially.
 
 .. object:: ionicstr (float)
 
@@ -47,7 +50,8 @@ General Parameters
    API Syntax:
    sites = 'all'
    sites = {'A': ('1N', '18', '35', '48', '66', '129C')}
-   Titration(parameters, sites=sites)
+   if __name__ == "__main__":
+       Titration(parameters, sites=sites)
 
 .. object:: clean_pdb=True (boolean)
 

@@ -2,6 +2,8 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from multiprocessing import get_all_start_methods, get_context
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,7 +12,8 @@ import pytest
 
 from pypka import Titration
 from pypka.cli import read_settings
-from pypka.config import Config, MCConfig, PypKaConfig
+from pypka.config import MCConfig, PypKaConfig
+from pypka.mc.mc import interaction_rows, prepare_mc, sample_mc
 from pypka.mc.run_mc import MonteCarlo
 from pypka.titsite import Titsite
 
@@ -139,21 +142,197 @@ def test_decimal_grid():
     assert params.pH_values == [0, 0.2, 0.4]
 
 
-def test_structure_pH_interpolation(monkeypatch):
+def test_structure_pH_interpolation():
     params = MCConfig()
     params.set_pH_values({"pH": "7,7.25"})
     config = PypKaConfig("all")
     config["structure_output"] = "model.pdb, 7.1, amber"
     config.set_structure_output(params.pH_values)
-    monkeypatch.setattr(Config, "mc_params", params, raising=False)
     site = Titsite(1, SimpleNamespace(chain="A", icodes={}))
     mc = MonteCarlo.__new__(MonteCarlo)
+    mc.config = SimpleNamespace(mc_params=params)
     mc.sites = [site]
     mc.nsites = 1
     mc.pH_values = params.pH_values
     mc.avgs_all = np.array([[0.6], [0.4], [0.2]]) * params.mcsteps
     mc.get_pkas()
     assert site.pK == pytest.approx(7.05)
+
+
+def test_saved_mc_sweep_prepares_once(tmp_path, monkeypatch):
+    import pypka.concurrency as concurrency
+
+    monkeypatch.chdir(tmp_path)
+    prepared_inputs = []
+
+    def record_preparation(**kwargs):
+        prepared = prepare_mc(**kwargs)
+        prepared_inputs.append(prepared)
+        return prepared
+
+    monkeypatch.setattr(concurrency, "prepare_mc", record_preparation)
+    folder = FIXTURES / "proteins/2A25_decoupledmc"
+    _, _, params = read_settings(folder / "parameters.dat")
+    params.update(
+        structure=str(folder / params["structure"]),
+        load_mc_energies=str(folder / "energies.json"),
+        ncpus=2,
+        pH="6,7",
+        mcsteps=500,
+        eqsteps=50,
+    )
+    calculation = Titration(params)
+    assert list(calculation.getTotalProtonationCurve()) == [6, 6.25, 6.5, 6.75, 7]
+    assert len(prepared_inputs) == 1
+    assert all(not array.flags.writeable for array in prepared_inputs[0])
+
+
+def test_prepared_mc_is_reusable():
+    matrix = np.zeros((5, 5))
+    matrix[1, 4] = matrix[4, 1] = -5
+    args = (
+        [2, 3],
+        [[1, 0, None], [2, 1, 0]],
+        [[1, 0, -500], [1, 1, 0]],
+        matrix,
+        [[0, 1, -500], [2, 3, 4]],
+    )
+    prepared = prepare_mc(*args, couple_min=2)
+    assert list(zip(prepared.pair1, prepared.pair2)) == [(0, 1)]
+    assert prepare_mc(*args, couple_min=3).pair1.size == 0
+    first = sample_mc(prepared, 200, 10, 123, 0)
+    other = sample_mc(prepared, 200, 10, 123, 10)
+    repeated = sample_mc(prepared, 200, 10, 123, 0)
+    assert not np.array_equal(first[0], other[0])
+    for before, after in zip(first, repeated):
+        np.testing.assert_array_equal(before, after)
+        assert not np.shares_memory(before, after)
+    np.testing.assert_array_equal(first[1].sum(axis=1), [200, 200])
+    # Counts from the original libc srand48/drand48 sampler, including pair moves.
+    expected = {
+        123: [[240, 1760, 0], [72, 183, 1745]],
+        -1: [[304, 1696, 0], [95, 215, 1690]],
+        0: [[267, 1733, 0], [78, 198, 1724]],
+    }
+    seeds = list(expected) * 4
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        runs = pool.map(lambda seed: sample_mc(prepared, 2000, 100, seed, -1), seeds)
+        for seed, (_, counts, _) in zip(seeds, runs):
+            np.testing.assert_array_equal(counts, expected[seed])
+    with pytest.raises(ValueError, match="invalid state index"):
+        prepare_mc(*args[:4], [[0, -500, -500], [2, 3, 4]], couple_min=2)
+
+
+def test_uneven_mc_sweep_preserves_coupled_trajectories():
+    from pypka.concurrency import run_mc
+
+    matrix = np.zeros((7, 7))
+    matrix[2, 1] = matrix[1, 2] = -3
+    matrix[0, 3] = matrix[3, 0] = 1.5
+    matrix[5, 4] = matrix[4, 5] = -1.6
+    matrix[3, 6] = matrix[6, 3] = 2.1
+    energies = dict(
+        npossible_states=[2, 3, 2],
+        possible_states_g=[[1, 0, None], [2, 1, 0], [2, 0, None]],
+        possible_states_occ=[[1, 0, -500], [1, 1, 0], [1, 0, -500]],
+        interactions=matrix,
+        interactions_look=[[2, 0, -500], [1, 5, 3], [6, 4, -500]],
+    )
+    params = SimpleNamespace(
+        pH_values=[-1, 0, 1], mcsteps=17003, eqsteps=77, seed=-5, couple_min=1
+    )
+    config = SimpleNamespace(mc_params=params, pypka_params=SimpleNamespace(ncpus=2))
+    runs, coupled = run_mc(config, energies)
+    assert list(coupled) == [(0, 1)]
+    # Unsliced reference with non-contiguous state indices and a partial last slice.
+    np.testing.assert_array_equal(
+        [avg for avg, _, _ in runs],
+        [[15746, 16745, 7689], [8345, 14714, 845], [1903, 7743, 41]],
+    )
+    np.testing.assert_array_equal(
+        [states for _, _, states in runs], [[0, 1, 0], [1, 1, 1], [1, 0, 1]]
+    )
+    np.testing.assert_array_equal(
+        [counts[1] for _, counts, _ in runs],
+        [[11501, 5244, 258], [4864, 9850, 2289], [885, 6858, 9260]],
+    )
+
+
+def test_threaded_interactions_preserve_row_order():
+    import pypka.concurrency as concurrency
+
+    rng = np.random.default_rng(42)
+    signs = rng.choice([-1, 1], size=500).astype(np.intc)
+    blocks = [(s, rng.random((4, 9)), rng.random((500, 9))) for s in signs[::4]]
+    config = SimpleNamespace(pypka_params=SimpleNamespace(ncpus=4, temp=300))
+    rows = concurrency._interaction_rows(config, signs, blocks)
+    assert len(rows) == len(blocks)
+    k = concurrency.KBOLTZ
+    for row, (sign, q, phi) in zip(rows, blocks):
+        values = np.cumsum(q[:, None, :] * phi, axis=2)[:, :, -1]
+        expected = sign * signs * np.abs(values * k * 300) / (k * 300)
+        np.testing.assert_array_equal(row, expected)
+    with pytest.raises(ValueError, match="atom and target"):
+        interaction_rows(signs, k, 300, 1, q, phi[:-1])
+
+
+@pytest.mark.parametrize(
+    "method", [m for m in ("spawn", "forkserver") if m in get_all_start_methods()]
+)
+def test_parallel_matches_serial(method, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    params = {
+        "structure": str(FIXTURES / "ktp/ktp_pdb_allsites_noclean/ktp_noclean.pdb"),
+        "clean_pdb": False,
+        "epsin": 2,
+        "ncpus": 1,
+        "pH": "3,10",
+        "pHstep": 1,
+        "mcsteps": 2000,
+        "eqsteps": 50,
+    }
+    serial = Titration(params)
+    sites, _, _, interactions = serial.getSiteInteractions()
+    for i, site in enumerate(sites):
+        for other in sites[i + 1 :]:
+            directed = {
+                (a, b): energy
+                for a, b, energy, _ in site.calc_interaction_between(other)
+            }
+            for (a, b), energy in directed.items():
+                assert interactions[a][b] == (energy + directed[b, a]) / 2
+    parallel = Titration(dict(params, ncpus=2), mp_context=get_context(method))
+    assert parallel.getSiteInteractions()[1:] == serial.getSiteInteractions()[1:]
+    assert [site.pK for site in parallel] == [site.pK for site in serial]
+    assert [site.getTitrationCurve() for site in parallel] == [
+        site.getTitrationCurve() for site in serial
+    ]
+    assert [site.getFinalState(7) for site in parallel] == [
+        site.getFinalState(7) for site in serial
+    ]
+    assert not list(tmp_path.iterdir())
+
+
+def test_interleaved_calculations_keep_their_configuration(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    params = {
+        "structure": str(FIXTURES / "ktp/ktp_pdb_allsites_noclean/ktp_noclean.pdb"),
+        "clean_pdb": False,
+        "epsin": 2,
+        "ncpus": 2,
+        "pH": "7",
+        "mcsteps": 2000,
+    }
+    first = Titration(params, run="preprocess")
+    other = Titration(dict(params, epsin=8, pH="5"), run="preprocess")
+    assert first.getParametersDict()[1]["epsin"] == 2
+    first.DelPhiLaunch()
+    first.calcSiteInteractionsParallel()
+    first.run_mc()
+    assert list(first.getTotalProtonationCurve()) == [7]
+    assert other.getParametersDict()[1]["epsin"] == 8
+    assert other.getSiteInteractions() == (None, None, None, None)
+    assert not list(tmp_path.iterdir())
 
 
 def test_workspace_preserves_inputs(tmp_path, monkeypatch):

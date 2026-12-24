@@ -50,7 +50,24 @@ CLI tests run in temporary directories and compare against the checked-in
 `pKas.out` and structure files beside each case's `parameters.dat`. Review
 changes to those references separately from changes to the calculation.
 
-## Calculation files
+## Running calculations
+
+Each `Titration` owns its parameters and results. Parallel DelPhi runs use
+`spawn` by default. In Python scripts, put the calculation under
+`if __name__ == "__main__":` as in the [API example](examples/API/run.py).
+Use `ncpus=1` for serial execution, or pass `mp_context` to `Titration`
+to use another multiprocessing context for DelPhi.
+
+Interaction and Monte Carlo kernels release the GIL and use up to `ncpus`
+threads sharing read-only numerical inputs. Small interaction workloads run
+serially to avoid thread overhead. Monte Carlo prepares state arrays and
+coupled pairs once per sweep, including when replaying saved energies. Each
+pH starts its own random number stream from the configured seed. When pH
+values do not divide evenly among workers, long simulations can pause and
+resume on another thread without repeating equilibration or resetting the
+random stream. The sampler caches current interaction indices, not energy
+sums, to preserve floating-point accumulation order. The saved-energy JSON
+format is unchanged.
 
 Input and output paths are relative to the caller's working directory.
 Each calculation uses a private temporary directory for intermediate files.
