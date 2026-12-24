@@ -231,8 +231,9 @@ def sample_mc(prepared, int mcsteps, int eqsteps, int seed, float pH):
     return next(sample_chunks(prepared, mcsteps, eqsteps, seed, pH, max(1, mcsteps)))
 
 
-def sample_chunks(prepared, int mcsteps, int eqsteps, int seed, float pH, int chunk):
-    """Yield None between time slices, keeping the entire chain and RNG alive."""
+def sample_chunks(prepared, int mcsteps, int eqsteps, int seed, float pH, int chunk,
+                  *, bint snapshots=False):
+    """Yield None between slices, or independent cumulative snapshots for diagnostics."""
     if chunk <= 0:
         raise ValueError("MC chunk size must be positive")
     cdef const int[:] npossible_states = prepared.sizes
@@ -278,7 +279,10 @@ def sample_chunks(prepared, int mcsteps, int eqsteps, int seed, float pH, int ch
                                    possible_states_occ, count)
         start = stop
         if start < mcsteps:
-            yield None
+            if snapshots:
+                yield avgs_arr.copy(), count_arr.copy(), cur_states_arr.copy()
+            else:
+                yield None
     yield avgs_arr, count_arr, cur_states_arr
 
 

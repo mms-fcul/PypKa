@@ -13,7 +13,7 @@ import pytest
 from pypka import Titration
 from pypka.cli import read_settings
 from pypka.config import MCConfig, PypKaConfig
-from pypka.mc.mc import interaction_rows, prepare_mc, sample_mc
+from pypka.mc.mc import interaction_rows, prepare_mc, sample_chunks, sample_mc
 from pypka.mc.run_mc import MonteCarlo
 from pypka.titsite import Titsite
 
@@ -201,6 +201,12 @@ def test_prepared_mc_is_reusable():
     assert list(zip(prepared.pair1, prepared.pair2)) == [(0, 1)]
     assert prepare_mc(*args, couple_min=3).pair1.size == 0
     first = sample_mc(prepared, 200, 10, 123, 0)
+    snapshots = list(sample_chunks(prepared, 200, 10, 123, 0, 77, snapshots=True))
+    assert len(snapshots) == 3
+    for steps, snapshot in zip((77, 154, 200), snapshots):
+        reference = sample_mc(prepared, steps, 10, 123, 0)
+        for observed, expected in zip(snapshot, reference):
+            np.testing.assert_array_equal(observed, expected)
     other = sample_mc(prepared, 200, 10, 123, 10)
     repeated = sample_mc(prepared, 200, 10, 123, 0)
     assert not np.array_equal(first[0], other[0])
