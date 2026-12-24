@@ -42,6 +42,25 @@ supported version, so the test suite can be run against any of them:
 pixi run -e py314 test
 ```
 
+### PKAD-R benchmark
+
+Use the [PKAD-R benchmark](./benchmarks/pkad-r/) to check changes against
+experimental pKa values and the frozen PypKa 2.10.0 predictions. The tiers
+are cumulative. The 2.10.0 baseline below includes unflagged side chains
+and termini.
+
+| Tier | Structures | Sites scored | RMSE | Shift skill |
+| --- | --- | ---: | ---: | ---: |
+| Smoke | 4LZT | 21 | 0.889 | +30.54% |
+| Development | Smoke + 3EBX, 4PTI, 1ERT, 2RN2 | 77 | 1.029 | +20.87% |
+| Validation | All 104 structures | 575 of 615 | 1.107 | +2.89% |
+
+Shift skill gives small, medium and large experimental pKa shifts equal
+weight so the many small shifts do not dominate the comparison. The
+[benchmark guide](./benchmarks/pkad-r/README.rst) explains how to rerun just
+the checkout, interpret shift response and compare with PROPKA, pKAI, pKAI+,
+DelPhiPKa, MCCE and a model-compound baseline on the same sites.
+
 ## Contributing
 
 Contributions are encouraged, and they are greatly appreciated!
