@@ -154,7 +154,8 @@ def test_structure_pH_interpolation():
     mc.sites = [site]
     mc.nsites = 1
     mc.pH_values = params.pH_values
-    mc.avgs_all = np.array([[0.6], [0.4], [0.2]]) * params.mcsteps
+    mc.steps = [60000, 105000, 200000]
+    mc.avgs_all = np.array([[0.6], [0.4], [0.2]]) * np.array(mc.steps)[:, None]
     mc.get_pkas()
     assert site.pK == pytest.approx(7.05)
 
@@ -184,7 +185,74 @@ def test_saved_mc_sweep_prepares_once(tmp_path, monkeypatch):
     calculation = Titration(params)
     assert list(calculation.getTotalProtonationCurve()) == [6, 6.25, 6.5, 6.75, 7]
     assert len(prepared_inputs) == 1
+    assert set(calculation.mc_steps_by_ph.values()) == {500}
     assert all(not array.flags.writeable for array in prepared_inputs[0])
+
+
+@pytest.mark.parametrize(
+    "mode, expected_steps",
+    [
+        ("conservative", [145000, 140000, 160000]),
+        ("balanced", [100000, 95000, 95000]),
+        ("fast", [70000, 65000, 75000]),
+    ],
+)
+def test_adaptive_mc_matches_calibration(mode, expected_steps, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    folder = FIXTURES / "proteins/2A25_decoupledmc"
+    settings = (folder / "parameters.dat").read_text()
+    Path("settings.dat").write_text(settings + f"\nmc_convergence = {mode}\n")
+    _, _, params = read_settings("settings.dat")
+    params.update(
+        structure=str(folder / params["structure"]),
+        load_mc_energies=str(folder / "energies.json"),
+        ncpus=2,
+        pH="6.75,7.25",
+    )
+    calculation = Titration(params)
+    # Independent full-length calibration replay, seed 1234567.
+    assert calculation.mc_steps_by_ph == dict(zip([6.75, 7, 7.25], expected_steps))
+    fixed = Titration(
+        dict(
+            params,
+            ncpus=1,
+            pH="7",
+            mc_convergence="disabled",
+            mcsteps=expected_steps[1],
+        )
+    )
+    assert (
+        calculation.getTotalProtonationCurve()[7] == fixed.getTotalProtonationCurve()[7]
+    )
+    for site, reference in zip(calculation, fixed):
+        assert site.states_prob[7] == reference.states_prob[7]
+        assert site.getTitrationCurve()[7] == reference.getTitrationCurve()[7]
+        assert site.getFinalState(7) == reference.getFinalState(7)
+
+
+def test_mc_convergence_limits_and_validation():
+    from pypka.concurrency import run_mc
+
+    params = MCConfig()
+    with pytest.raises(ValueError, match="mc_convergence"):
+        params["mc_convergence"] = "unknown"
+    params["mc_convergence"] = 0.004
+    params.pH_values = [0]
+    config = SimpleNamespace(mc_params=params, pypka_params=SimpleNamespace(ncpus=1))
+    energies = dict(
+        npossible_states=[1],
+        possible_states_g=[[0]],
+        possible_states_occ=[[1]],
+        interactions=[[0]],
+        interactions_look=[[0]],
+    )
+    for limit, expected in [(59001, 59001), (100000, 60000)]:
+        params.mcsteps = limit
+        results, _ = run_mc(config, energies)
+        assert results[0][1][0, 0] == expected
+    params["mc_convergence"] = "disabled"
+    results, _ = run_mc(config, energies)
+    assert results[0][1][0, 0] == 100000
 
 
 def test_prepared_mc_is_reusable():
@@ -245,7 +313,12 @@ def test_uneven_mc_sweep_preserves_coupled_trajectories():
         interactions_look=[[2, 0, -500], [1, 5, 3], [6, 4, -500]],
     )
     params = SimpleNamespace(
-        pH_values=[-1, 0, 1], mcsteps=17003, eqsteps=77, seed=-5, couple_min=1
+        pH_values=[-1, 0, 1],
+        mcsteps=17003,
+        eqsteps=77,
+        seed=-5,
+        couple_min=1,
+        mc_target=None,
     )
     config = SimpleNamespace(mc_params=params, pypka_params=SimpleNamespace(ncpus=2))
     runs, coupled = run_mc(config, energies)

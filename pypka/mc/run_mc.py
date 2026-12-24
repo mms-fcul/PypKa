@@ -129,15 +129,16 @@ class MonteCarlo:
         self.counts_all = []
         self.avgs_all = []
         self.final_states = []
+        self.steps = []
         for averages, counts, states in results:
+            # Each site records exactly one state per post-equilibration step.
+            self.steps.append(int(counts[0].sum()))
             self.avgs_all.append(averages)
             self.counts_all.append(counts)
             self.final_states.append(states)
         self.coupled_sites_pairs = list(coupled)
 
     def get_pkas(self):
-        mcsteps = self.config.mc_params["mcsteps"]
-
         pKs = np.array(
             [[PKAPLACEHOLDER for ii in range(MAXNPKHALFS)] for i in range(self.nsites)]
         )
@@ -145,7 +146,7 @@ class MonteCarlo:
         self.total_tit_curve = {}
         prev_prots = None
         for pHstep, pH in enumerate(self.pH_values):
-            ph_avgs_prots = self.avgs_all[pHstep] / mcsteps
+            ph_avgs_prots = self.avgs_all[pHstep] / self.steps[pHstep]
             self.total_tit_curve[pH] = sum(ph_avgs_prots) / self.nsites
 
             if prev_prots is not None:
@@ -181,11 +182,10 @@ class MonteCarlo:
         self.text_prots = text_prots
 
     def get_tit_states(self):
-        mcsteps = self.config.mc_params["mcsteps"]
-
         for pHstep, pH in enumerate(self.pH_values):
             self.text_prots += "\n{pH:5.2f}".format(pH=pH)
 
+            mcsteps = self.steps[pHstep]
             ph_avgs_prots = self.avgs_all[pHstep] / mcsteps
             ph_taut_probs = self.counts_all[pHstep] / mcsteps
 

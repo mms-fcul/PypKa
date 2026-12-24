@@ -154,6 +154,27 @@ Monte Carlo Parameters
 
    Seed for the MC random generator
 
+.. object:: mcsteps=200000 (int)
+
+   Number of sampling steps per pH, excluding equilibration. With adaptive
+   stopping enabled this is a hard upper limit.
+
+.. object:: mc_convergence='disabled' (str)
+
+   By default every pH runs for exactly ``mcsteps``. To stop early set
+   ``mc_convergence = conservative`` (0.003), ``balanced`` (0.004), or
+   ``fast`` (0.005). The three numeric targets are also accepted.
+
+   Each pH uses non-overlapping batches of 2,500 samples to estimate the
+   standard error of every site protonation and tautomer probability.
+   Checks start at 50,000 samples and repeat every 5,000. Three consecutive
+   checks with all estimates at or below the target allow stopping, no
+   earlier than 60,000 steps. Probabilities use the actual sample count,
+   available as ``calculation.mc_steps_by_ph`` in Python.
+
+   A small estimated error does not guarantee mixing or bound pKa error.
+   This setting is independent of the DelPhi ``convergence`` parameter.
+
 .. object:: pH='0,14' (str)
 
    pH value of the calculation. It can be a single value or a range.

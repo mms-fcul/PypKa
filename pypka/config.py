@@ -541,6 +541,13 @@ class DelPhiConfig(ParametersDict):
 class MCConfig(ParametersDict):
     """Monte Carlo configuration parameters"""
 
+    convergence_targets = {
+        "disabled": None,
+        "conservative": 0.003,
+        "balanced": 0.004,
+        "fast": 0.005,
+    }
+
     def __init__(self):
         super().__init__()
 
@@ -552,6 +559,7 @@ class MCConfig(ParametersDict):
         self.seed = 1234567
         self.couple_min = 2.0
         self.mcsteps = 200000
+        self.mc_convergence = "disabled"
         self.eqsteps = 1000
 
         self.pH_values = []
@@ -559,6 +567,7 @@ class MCConfig(ParametersDict):
         self.input_special_conditions = {
             "pHstep": ">0",
             "mcsteps": ">0",
+            "mc_convergence": tuple(self.convergence_targets),
             "eqsteps": ">0",
         }
         self.input_type = {
@@ -568,8 +577,22 @@ class MCConfig(ParametersDict):
             "seed": int,
             "couple_min": float,
             "mcsteps": int,
+            "mc_convergence": str,
             "eqsteps": int,
         }
+
+    def check_conditions(self, param_name, param_value):
+        if param_name == "mc_convergence":
+            value = str(param_value).strip().lower()
+            for mode, target in self.convergence_targets.items():
+                if target is not None and value == str(target):
+                    return mode
+            param_value = value
+        return super().check_conditions(param_name, param_value)
+
+    @property
+    def mc_target(self):
+        return self.convergence_targets[self.mc_convergence]
 
     def set_pH_values(self, parameters):
         pH = str(parameters.get("pH", f"{self.pHmin},{self.pHmax}"))

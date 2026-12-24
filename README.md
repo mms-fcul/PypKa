@@ -69,6 +69,20 @@ random stream. The sampler caches current interaction indices, not energy
 sums, to preserve floating-point accumulation order. The saved-energy JSON
 format is unchanged.
 
+### Optional Monte Carlo early stopping
+
+Set `mc_convergence = balanced` in the CLI settings or pass
+`"mc_convergence": "balanced"` in the Python parameters. Choose
+`conservative` (0.003), `balanced` (0.004), or `fast` (0.005). These are
+absolute Monte Carlo standard error targets, not pKa error bounds. The
+corresponding numeric values are also accepted. The default, `disabled`,
+runs exactly `mcsteps` samples at every pH.
+
+With a mode enabled, each pH stops independently after three successful
+checks or at `mcsteps`, whichever comes first. Inspect
+`calculation.mc_steps_by_ph` for actual sample counts excluding equilibration.
+Early stopping can change probabilities, final states and pKa estimates.
+
 ### Calibrating MC early stopping (experiment)
 
 Run [calibrate_mc.py](examples/API/calibrate_mc.py) on one or more saved
@@ -91,7 +105,7 @@ the fraction reaching the cap, maximum absolute probability errors, and
 95th-percentile and maximum absolute errors for the first pKa reported in
 both runs. `crossings_changed` counts cases where only one run found a pKa.
 The reference is itself an estimate. Batch errors cannot rule out a trapped
-chain or guarantee pKa accuracy. Production runs still use fixed `mcsteps`.
+chain or guarantee pKa accuracy.
 
 Input and output paths are relative to the caller's working directory.
 Each calculation uses a private temporary directory for intermediate files.

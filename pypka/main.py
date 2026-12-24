@@ -77,6 +77,7 @@ class Titration:
 
     Attributes:
         config (Config): parameters and state owned by this calculation
+        mc_steps_by_ph (dict): sampling steps per pH, excluding equilibration
         molecules (dict): titrating molecules ordered by chain
     """
 
@@ -102,6 +103,7 @@ class Titration:
         """
         self.molecules = {}
         self.pKas = {}
+        self.mc_steps_by_ph = {}
         self.isoelectric_point = None
         self.isoelectric_point_limit = None
 
@@ -515,6 +517,7 @@ class Titration:
         sites = self.get_all_sites(get_list=True)
 
         mc = MonteCarlo(sites, self.config)
+        self.mc_steps_by_ph = dict(zip(mc.pH_values, mc.steps))
         text_pks, self.tit_curve = (mc.text_pks, mc.total_tit_curve)
 
         print("\rMC Runs Ended{:>80}\n".format(""))

@@ -193,6 +193,11 @@ def _schedule_chains(chains, workers):
     """Requeue each unfinished pH only after its previous slice has stopped."""
     start = monotonic()
     results = [None] * len(chains)
+    if workers == 1:
+        for i, chain in enumerate(chains):
+            results[i] = next(result for result in chain if result is not None)
+            _progress("MC", i + 1, len(chains), start)
+        return results
     completed = 0
     done = SimpleQueue()
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -215,6 +220,33 @@ def _schedule_chains(chains, workers):
     return results
 
 
+def _adaptive_chain(prepared, limit, eqsteps, seed, ph, target):
+    """Track batch means online without retaining the trajectory."""
+    batch = 2500
+    previous = 0
+    sum_squares = 0
+    passes = 0
+    chunks = sample_chunks(prepared, limit, eqsteps, seed, ph, batch, snapshots=True)
+    for n, result in enumerate(chunks, 1):
+        steps = n * batch
+        if steps >= limit:
+            yield result
+            return
+        averages, counts, _ = result
+        totals = np.concatenate((averages, counts.ravel()))
+        sum_squares += ((totals - previous) / batch) ** 2
+        previous = totals
+        if steps < 50000 or steps % 5000:
+            continue
+        # Maximum squared standard error across site and tautomer probabilities.
+        ss = sum_squares - n * (totals / steps) ** 2
+        passes = passes + 1 if ss.max() <= target**2 * n * (n - 1) else 0
+        if passes == 3:
+            yield result
+            return
+        yield None
+
+
 def run_mc(config, energies):
     params = config.mc_params
     prepared = prepare_mc(**energies, couple_min=params.couple_min)
@@ -225,7 +257,12 @@ def run_mc(config, energies):
     # already fill the pool, and short slices cost more to dispatch than save.
     tail = count % workers
     chunk = max(1024, (params.mcsteps + 15) // 16)
-    if count > workers and tail and chunk < params.mcsteps:
+    if params.mc_target is not None and params.mcsteps > 60000:
+        chains = [
+            _adaptive_chain(*args, ph, params.mc_target) for ph in params.pH_values
+        ]
+        results = _schedule_chains(chains, min(workers, count))
+    elif count > workers and tail and chunk < params.mcsteps:
         split_at = count - workers - tail
         chains = [
             sample_chunks(*args, ph, params.mcsteps if i < split_at else chunk)
