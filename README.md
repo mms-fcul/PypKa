@@ -28,9 +28,9 @@ Starting templates for the the API and CLI usage can be found [here](https://pyp
 
 ## Development
 
-This repository is managed with [Pixi](https://pixi.sh). The integration
-tests need `/usr/bin/gawk` for PDBmender's tautomer generator. PDB2PQR
-runs in the same Python 3 environment as PypKa:
+This repository is managed with [Pixi](https://pixi.sh). PDB2PQR and
+PypKa's tautomer generator run in the same Python 3 environment. The
+wheel includes the preparation tables and atom naming rules:
 
 ```bash
 pixi install

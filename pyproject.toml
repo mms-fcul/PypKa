@@ -23,7 +23,6 @@ classifiers = [
 dependencies = [
   "psutil",
   "delphi4py==1.6.1",
-  "pdbmender==0.6.1",
   "mmcif-pdbx>=2.0,<3",
   "pdb2pqr==3.6.2; python_version < '3.10'",
   "pdb2pqr==3.8.0; python_version >= '3.10'",

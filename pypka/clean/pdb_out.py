@@ -2,12 +2,12 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
+import logging
 
-from pdbmender import ffconverter as ff
-from pdbmender.formats import new_pdb_line, read_pdb_line, read_pqr_line
-from pdbmender.postprocess import getProtomerResname
+from pypka.clean import forcefield as ff
+from pypka.clean.formats import new_pdb_line, read_pdb_line, read_pqr_line
 
-from pypka.constants import TERMINAL_OFFSET
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -33,20 +33,26 @@ def _select_states(sites, ph, family):
         name = site.getName()
         tautomer, (state_prob, taut_prob) = site.getMostProbTaut(ph)
         number = site.getResNumber()
-        # The helper otherwise interprets every large residue number as a terminus.
-        remark, index, new_name, remove = getProtomerResname(
-            "",
-            ph,
-            protomers,
-            number,
-            name,
-            tautomer,
-            state_prob,
-            taut_prob,
-            site.getTitrationCurve(),
-            max(TERMINAL_OFFSET, number),
+        index = tautomer - 1
+        for new_name, options in protomers[name].items():
+            if index in options:
+                remove = options[index]
+                break
+        else:
+            raise ValueError(f"No {family} protomer for {name} state {tautomer}")
+        average = site.getTitrationCurve()[ph]
+        if state_prob < 0.75:
+            logger.warning(
+                "%s%s protonation state probability: %s, tautomer probability: %s",
+                name,
+                number,
+                state_prob,
+                taut_prob,
+            )
+        remarks.append(
+            f"REMARK     {name:<5}{number:<6}    {average:.2f}         "
+            f"{state_prob:.2f}         {taut_prob:.2f}\n"
         )
-        remarks.append(remark)
         if name in ("NTR", "CTR"):
             new_name = site.termini_resname
         rename = conversions.get(name, {}).get(index, {})

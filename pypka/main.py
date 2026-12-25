@@ -6,8 +6,8 @@ from itertools import combinations
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 from threading import Lock
-from pdbmender.formats import gro2pdb, get_grobox_size, get_chains_from_file
-from pdbmender.utils import identify_tit_sites
+from pypka.clean.formats import gro2pdb, get_chains_from_file
+from pypka.clean.sites import identify_tit_sites
 
 from pypka.clean.checksites import (
     check_sites_integrity,
@@ -30,14 +30,14 @@ from pypka.site_id import SiteID
 from pypka.mc.energies import load_energies
 from pypka.mc.run_mc import MonteCarlo
 
-# PDBmender still requires a process-wide working directory.
+# The calculation workspace changes the process-wide working directory.
 _calculation_lock = Lock()
 logger = logging.getLogger(__name__)
 
 
 @contextmanager
 def _workspace(params, debug):
-    # PDBmender and DelPhi also create files relative to the process directory.
+    # DelPhi creates files relative to the process directory.
     inputs = ("f_in", "f_crg", "f_siz", "load_mc_energies")
     outputs = (
         "f_out",
@@ -199,10 +199,9 @@ class Titration:
             self.config.pypka_params.redefine_f_in("converted.pdb")
         if self.config.pypka_params["f_in_extension"] == "gro":
             groname = self.config.pypka_params["f_in"]
-            gro2pdb(groname, f_in)
-            box = get_grobox_size(groname)
+            box = gro2pdb(groname, "converted.pdb")
             self.config.pypka_params.setBox(box)
-            self.config.pypka_params.redefine_f_in(f_in)
+            self.config.pypka_params.redefine_f_in("converted.pdb")
 
         self.preprocessing_report = {"requested": requested, "repaired_atoms": []}
         renumbered = normalize_structure(

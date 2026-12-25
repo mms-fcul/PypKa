@@ -2,7 +2,6 @@ import os
 
 from pypka.constants import (
     LIPID_RESIDUES,
-    NUCLEIC_ACIDS,
     RNA_RESIDUES,
     PDB_RNA_RESIDUES,
     IONS,
@@ -10,12 +9,13 @@ from pypka.constants import (
     TITRABLETAUTOMERS,
 )
 
-from pdbmender.formats import (
+from pypka.clean.formats import (
     new_pdb_line,
     read_gro_line,
     read_pdb_line,
 )
-from pdbmender.utils import add_tautomers, identify_cter
+from pypka.clean.hydrogens import add_tautomers
+from pypka.clean.sites import identify_cter
 from pypka.clean.prepare import prepare_structure
 import logging
 
@@ -153,7 +153,7 @@ def cleanPDB(  # noqa: C901
     chains_res,
     automatic_sites,
     inputpqr="clean.pqr",
-    outputpqr="cleaned_tau.pqr",
+    outputpqr="cleaned_tau.pdb",
     report=None,
 ):
     remove_membrane_n_rna(
@@ -189,8 +189,7 @@ def cleanPDB(  # noqa: C901
         new_ctrs = identify_cter(inputpqr, old_ctrs)
 
         for chain, resnumbs in new_ctrs.items():
-            # identify_cter returns one match per terminal oxygen.
-            for resnumb in dict.fromkeys(resnumbs):
+            for resnumb in resnumbs:
                 chains_res[chain][str(resnumb)] = "CTR"
                 molecules[chain].CTR += [resnumb]
                 sID = molecules[chain].addSite(resnumb + TERMINAL_OFFSET)
@@ -207,31 +206,15 @@ def cleanPDB(  # noqa: C901
             ff_out,
         )
 
-    to_exclude = NUCLEIC_ACIDS
-
-    nontitrating_lines = add_tautomers(
-        inputpqr,
-        chains_res,
-        config.pypka_params["ff_family"],
-        outputpqr,
-        to_exclude=to_exclude,
-        terminal_offset=TERMINAL_OFFSET,
-    )
-
-    with open(outputpqr) as f:
-        content = f.read()
-    with open(outputpqr, "w") as f_new:
-        f_new.write(content + nontitrating_lines)
+    add_tautomers(inputpqr, chains_res, config.pypka_params["ff_family"], outputpqr)
 
     rna_pqr = None
     write_final_pdb(config, pdb_filename, outputpqr, final_pdb, rna_pqr)
 
     tmpfiles = (
-        "addhtaut_cleaned.pdb",
         "clean.pqr",
         "cleaned.pqr",
-        "cleaned_tau.pqr",
-        "removed.pqr",
+        outputpqr,
     )
     for filename in tmpfiles:
         if not config.debug and os.path.isfile(filename):

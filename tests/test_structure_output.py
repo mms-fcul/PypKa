@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from pdbmender.formats import new_pdb_line, new_pqr_line
+from pypka.clean.formats import new_pdb_line, new_pqr_line
 
 from pypka.clean.pdb_out import write_output_structure
 from pypka.constants import TERMINAL_OFFSET

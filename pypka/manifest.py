@@ -33,10 +33,18 @@ def snapshot_inputs(config, fixed_sites=None):
     else:
         source = {"kind": "structure", **_file_info(params.f_in)}
 
+    preparation = []
+    if source["kind"] == "structure" and params.clean_pdb:
+        tables = Path(__file__).parent / "clean" / "tables"
+        preparation = [
+            _file_info(tables / f"{params.ff_family}.{suffix}")
+            for suffix in ("DAT", "names")
+        ]
     return {
         "input": source,
         "force_field": {
             "id": params.ffID,
+            "preparation": preparation,
             "charges": _file_info(params.f_crg),
             "radii": _file_info(params.f_siz),
             "states": [
@@ -70,10 +78,7 @@ def build_manifest(titration):
         "versions": {
             "pypka": __version__,
             "python": platform.python_version(),
-            **{
-                name: _version(name)
-                for name in ("delphi4py", "pdbmender", "pdb2pqr", "numpy")
-            },
+            **{name: _version(name) for name in ("delphi4py", "pdb2pqr", "numpy")},
         },
         "settings": {
             key: getattr(params, key)

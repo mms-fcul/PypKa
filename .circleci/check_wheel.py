@@ -20,6 +20,11 @@ def check_install():
     native = Path(mc.__file__).resolve()
     assert native.parent == root / "mc", native
     assert native.name.endswith(tuple(EXTENSION_SUFFIXES)), native
+    tables = root / "clean" / "tables"
+    for family in ("GROMOS", "AMBER", "CHARMM"):
+        for suffix in ("DAT", "names"):
+            data = tables / f"{family}.{suffix}"
+            assert data.read_bytes().strip(), data
     for field in ("AMBER14SB", "CHARMM36m", "G54A7"):
         for name in ("DataBaseT.crg", "DataBaseT.siz", "sts/ASPtau1.st"):
             data = root / field / name

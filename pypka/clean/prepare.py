@@ -2,20 +2,13 @@
 
 from pathlib import Path
 
-from pdbmender import utils
-from pdbmender.formats import new_pqr_line
-from pypka.constants import INSERTIONCODE_OFFSET
+from pypka.clean.formats import new_pqr_line, normalize_records
 
 
 def normalize_structure(source, destination, report):
-    """Keep author numbering even when PDBmender shifts a colliding offset."""
+    """Keep author numbering even when insertion offsets collide."""
     original = Path(source).read_text().splitlines()
-    utils.correct_insertion_codes(
-        source,
-        destination,
-        insertion_offset=INSERTIONCODE_OFFSET,
-        replace_empty_chain=False,
-    )
+    normalize_records(source, destination, replace_blank=False)
     identities = {}
     insertions = {}
     alternatives = set()
@@ -50,7 +43,7 @@ def prepare_structure(source, output, family, optimize=True, report=None):  # no
     from pdb2pqr.main import drop_water, is_repairable, setup_molecule
 
     fixed = Path(source).with_suffix(".fixed.pdb")
-    utils.correct_insertion_codes(source, fixed)
+    normalize_records(source, fixed)
     records, _ = io.get_molecule(str(fixed))
     molecule, definition, _ = setup_molecule(
         drop_water(records), io.get_definitions(), None
@@ -95,12 +88,11 @@ def prepare_structure(source, output, family, optimize=True, report=None):  # no
     molecule.set_hip()
     molecule.set_states()
 
-    # PDB2PQR does not ship the GROMOS united-atom tables. Use the same
-    # preparation tables for all families as PDBmender, not PARSE defaults.
+    # PDB2PQR does not ship GROMOS or our AMBER and CHARMM atom aliases.
     family = family.upper()
     if family not in ("GROMOS", "AMBER", "CHARMM"):
         raise ValueError(f"Unsupported preparation force field: {family}")
-    tables = Path(utils.__file__).parent / "pdb2pqr" / "dat"
+    tables = Path(__file__).parent / "tables"
     ff = Forcefield(
         family, definition, tables / f"{family}.DAT", tables / f"{family}.names"
     )

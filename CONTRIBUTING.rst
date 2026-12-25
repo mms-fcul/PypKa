@@ -67,8 +67,7 @@ Ready to contribute? Here's how to set up `pypka` for local development.
     $ cd pypka/
     $ pixi install
 
-   For tests that prepare structures, pdbmender 0.6.1 calls ``python2.7``
-   from ``PATH`` and ``/usr/bin/gawk``. The ``py314`` environment also
+   Structure preparation runs entirely in Python 3. The ``py314`` environment
    builds delphi4py from source, requiring a C++ compiler and GNU Fortran
    10 or newer. CircleCI provides these tools outside the Python 3 Pixi
    environment.
