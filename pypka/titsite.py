@@ -45,6 +45,7 @@ class Titsite:
         self.center = []
         self.type = ""
         self.pK = None
+        self.pKs = ()
 
         self.most_prob_states = {}
         self.final_states = {}
@@ -67,7 +68,11 @@ class Titsite:
             self.tautomers[tautomer] = tID
 
     def setpK(self, pK):
-        self.pK = pK
+        self.setpKs(() if pK is None else (pK,))
+
+    def setpKs(self, transitions):
+        self.pKs = tuple(transitions)
+        self.pK = self.pKs[0] if self.pKs else None
 
     def setTerminiResname(self, resname):
         self.termini_resname = resname
@@ -180,6 +185,10 @@ class Titsite:
     def getpK(self):
         return self.pK
 
+    def getpKs(self):
+        """All detected half-occupancy crossings in sampling order."""
+        return self.pKs
+
     def getTautProb(self, taut, pH):
         taut_i = taut - 1
         taut_prob = self.getTautsProb(pH)[taut_i]
@@ -197,22 +206,22 @@ class Titsite:
         return state_prob, taut_prob
 
     def getAverageProt(self, pH):
-        """Calculates the average protonation of a site at a given pH value
-
-        Args:
-            site (str): Residue number of the site with the suffix 'N'
-            or 'C' to indicate a N-ter or C-ter, respectively.
-
-            pH (float): pH value
-
-        Returns:
-            A float of the average protonation of the site at the
-            selected pH value
-        """
-        if not self.pK:
+        """Legacy analytical estimate with a string for out-of-range pKa."""
+        value = self.getAnalyticalProt(pH)
+        if value is None:
             return "pk Not In Range"
-        average_prot = 10 ** (self.pK - pH) / (1 + 10 ** (self.pK - pH))
-        return average_prot
+        return value
+
+    def getAnalyticalProt(self, pH):
+        """Henderson-Hasselbalch estimate from the first pKa, or None."""
+        if self.pK is None:
+            return None
+        ratio = 10.0 ** -abs(self.pK - pH)
+        return (1.0 if self.pK >= pH else ratio) / (1.0 + ratio)
+
+    def getSampledProt(self, pH):
+        """Return the Monte Carlo mean at an exact sampled pH."""
+        return self.tit_curve[pH]
 
     def getProtState(self, pH):
         """Indicates the most probable protonation state of a site at a given

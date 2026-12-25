@@ -43,15 +43,15 @@ General Parameters
 
 .. object:: sites='all' (str)
 
-   CLI Syntax:
-   sites_A  = all
-   sites_A  = 1N, 18, 35, 48, 66, 129C
+   CLI example::
 
-   API Syntax:
-   sites = 'all'
-   sites = {'A': ('1N', '18', '35', '48', '66', '129C')}
-   if __name__ == "__main__":
-       Titration(parameters, sites=sites)
+       sites_A = 1N, 18, 35, 48, 66, 129C
+
+   API example::
+
+       sites = {'A': ('1N', '18', '35', '48', '66', '129C')}
+       if __name__ == "__main__":
+           Titration(parameters, sites=sites)
 
 .. object:: clean_pdb=True (boolean)
 
