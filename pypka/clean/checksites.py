@@ -46,7 +46,7 @@ def check_CYS_bridge(res_atoms, resnumb):
         return False
 
 
-def check_site(molecule, resnumb, sites, resname, cur_atoms, ter=None):
+def check_site(molecule, resnumb, sites, resname, cur_atoms, ter=None):  # noqa: C901
     # Corrects weird tautomer residue names like GL4
     if resname not in PROTEIN_RESIDUES:
         for res in REGULARTITRATINGRES:
@@ -110,7 +110,7 @@ def check_site(molecule, resnumb, sites, resname, cur_atoms, ter=None):
             molecule.correct_names[resnumb] = "SSB"
 
 
-def check_sites_integrity(filename, molecules, chains_res):
+def check_sites_integrity(filename, molecules, chains_res):  # noqa: C901
     """Identifies titrable residues and checks integrity of the residue blocks
     (excluding Hydrogens)
     """
@@ -237,7 +237,7 @@ def check_sites_integrity(filename, molecules, chains_res):
         print("exiting check_sites_integrity")
 
 
-def check_integrity(resname, res_atoms, is_titrating, ter=None):
+def check_integrity(resname, res_atoms, is_titrating, ter=None):  # noqa: C901
     def read_anames(filename):
         res_atoms_st = []
         with open(filename) as f:
@@ -307,7 +307,7 @@ def check_integrity(resname, res_atoms, is_titrating, ter=None):
     return integrity_ter, integrity
 
 
-def make_delphi_inputfile(f_in, f_out, molecules, fixed_sites):
+def make_delphi_inputfile(f_in, f_out, molecules, fixed_sites):  # noqa: C901
     def getMaxCoords(coords, max_coords):
         x, y, z = coords
         max_x, max_y, max_z = max_coords

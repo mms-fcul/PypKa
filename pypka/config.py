@@ -5,7 +5,7 @@ import logging
 from numpy import arange
 from psutil import cpu_count
 
-from pypka.constants import *
+from pypka.constants import IGNORED_PARAMS, MANDATORY_PARAMS
 
 logger = logging.getLogger(__name__)
 
@@ -366,7 +366,7 @@ class PypKaConfig(ParametersDict):
             self["ff_family"] = "GROMOS"
         elif "charmm36m" in ffID:
             self["ff_family"] = "CHARMM"
-            self["ser_thr_titration"] = False        
+            self["ser_thr_titration"] = False
         elif "amber14sb" in ffID:
             self["ff_family"] = "AMBER"
             self["ser_thr_titration"] = False
@@ -413,7 +413,8 @@ class PypKaConfig(ParametersDict):
             pH_values.append(pH)
             pH_values.sort()
             # raise Exception(
-            #    f"pH value specified in structure_output ({pH}) must be compatible with pH values being calculated ({pH_values})."
+            #    f"pH value specified in structure_output ({pH}) must be compatible "
+            #    f"with pH values being calculated ({pH_values})."
             # )
 
     def readTermini(self):
@@ -618,7 +619,7 @@ class MCConfig(ParametersDict):
             if diff < 0:
                 raise ValueError(
                     'Input parameter "pH" is not correctly defined.\n '
-                    "{2}".format(pH_error_info)
+                    "{0}".format(pH_error_info)
                 )
             if diff % self.pHstep != 0:
                 self.pHmax += self.pHstep
@@ -635,7 +636,7 @@ class MCConfig(ParametersDict):
         else:
             raise ValueError(
                 'Input parameter "pH" is not correctly defined.\n '
-                "{2}".format(pH_error_info)
+                "{0}".format(pH_error_info)
             )
 
 

@@ -1,5 +1,4 @@
 import os
-from copy import copy
 
 from pypka.config import Config
 from pypka.constants import (
@@ -15,7 +14,6 @@ from pypka.constants import (
 from pdbmender.ffconverter import mainchain_Hs, AMBER_Hs, AMBER_mainchain_Hs
 
 from pdbmender.formats import (
-    new_gro_line,
     new_pdb_line,
     read_gro_line,
     read_pdb_line,
@@ -25,7 +23,6 @@ from pdbmender.utils import (
     mend_pdb,
     add_tautomers,
     rm_cys_bridges,
-    get_his_states,
     identify_cter,
 )
 import logging
@@ -33,7 +30,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-def inputPDBCheck(filename, sites, clean_pdb):
+def inputPDBCheck(filename, sites, clean_pdb):  # noqa: C901
     """
     Returns: chains_length, chains_res
     """
@@ -47,16 +44,12 @@ def inputPDBCheck(filename, sites, clean_pdb):
     chains_length = {}
     chains_res = {chain: {} for chain in sites.keys()}
     chains = []
-    if filetype == "pdb" and not clean_pdb:
-        new_gro_header = "CREATED within PyPka\n"
-        new_gro_body = ""
     with open(filename) as f:
         last_chain = ""
         chain_length = 0
 
         nline = 0
         maxnlines = 0
-        atom_number = 0
         for line in f:
             nline += 1
             atom_line = False
@@ -69,23 +62,6 @@ def inputPDBCheck(filename, sites, clean_pdb):
                     )
                     if chain not in chains:
                         chains.append(chain)
-                    atom_number += 1
-                    if not clean_pdb:
-                        if (
-                            len(aname) > 2
-                            and aname[1] == "H"
-                            and aname[0] in ("1", "2")
-                        ):
-                            aname = aname[1:] + aname[0]
-                        new_gro_body += new_gro_line(
-                            anumb, aname, resname, resnumb, x / 10.0, y / 10, z / 10
-                        )
-                elif line.startswith("CRYST1"):
-                    tmp = line.split()[1:4]
-                    box = (float(tmp[0]), float(tmp[1]), float(tmp[2]))
-                    new_gro_footer = "{0:10.5f}{1:10.5f}{2:10.5f}\n".format(
-                        box[0] / 10.0, box[1] / 10.0, box[2] / 10.0
-                    )
 
             elif filetype == "gro":
                 if nline > 2 and nline < maxnlines:
@@ -121,11 +97,6 @@ def inputPDBCheck(filename, sites, clean_pdb):
                         resname = "HIS"
                     chains_res[chain][resnumb] = resname
 
-    # if filetype == 'pdb' and not clean_pdb:
-    #    new_gro_header += '{0}\n'.format(atom_number)
-    #    with open('TMP.gro', 'w') as f:
-    #        f.write(new_gro_header + new_gro_body + new_gro_footer)
-
     chains_length[last_chain] = chain_length
     # chains_res[chain] = done[chain]
 
@@ -152,7 +123,6 @@ def inputPDBCheck(filename, sites, clean_pdb):
             skipped_sites[chain] = resnumbs
             continue
         for resnumb in resnumbs:
-            skipped = False
             if resnumb[-1] in "NC":
                 termini = "NTR" if resnumb[-1] == "N" else "CTR"
                 resnumb = resnumb[:-1]
@@ -212,9 +182,9 @@ def get_pdb_Hs(pdbname, chains_res):
             ):
                 continue
             elif aname[0] == "H" and aname not in ("H1", "H2", "H3"):
-                if not chain in mainchain_Hs:
+                if chain not in mainchain_Hs:
                     mainchain_Hs[chain] = {}
-                if not resnumb in mainchain_Hs[chain]:
+                if resnumb not in mainchain_Hs[chain]:
                     mainchain_Hs[chain][resnumb] = []
                 mainchain_Hs[chain][resnumb].append(
                     (aname, anumb, resname, chain, x, y, z)
@@ -222,7 +192,7 @@ def get_pdb_Hs(pdbname, chains_res):
     return mainchain_Hs
 
 
-def cleanPDB(
+def cleanPDB(  # noqa: C901
     pdb_filename,
     final_pdb,
     molecules,
@@ -327,7 +297,7 @@ def cleanPDB(
     return chains_res
 
 
-def remove_membrane_n_rna(pdbfile, outfile):
+def remove_membrane_n_rna(pdbfile, outfile):  # noqa: C901
     protein_lines = ""
     to_remove = LIPID_RESIDUES + list(Config.pypka_params.LIPIDS.values())
 
@@ -386,7 +356,7 @@ def pqr2pdb(line, counter):
     )
 
 
-def write_final_pdb(pdb_filename, outputpqr, final_pdb, rna_inputpqr):
+def write_final_pdb(pdb_filename, outputpqr, final_pdb, rna_inputpqr):  # noqa: C901
     with open(pdb_filename) as f:
         box = None
         for line in f:

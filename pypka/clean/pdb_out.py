@@ -1,5 +1,5 @@
 from pypka.config import Config
-from pypka.constants import *
+from pypka.constants import TERMINAL_OFFSET
 from pdbmender.postprocess import fix_structure_states
 
 

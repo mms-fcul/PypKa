@@ -2,10 +2,10 @@ import argparse
 import os
 
 from pypka.main import Titration
-from pypka.__init__ import __version__
+from pypka import __version__
 
 
-def read_settings(filename):
+def read_settings(filename):  # noqa: C901
     """
     Reads the settings file.
 
@@ -61,7 +61,8 @@ def read_settings(filename):
         if len(sites) != 1:
             raise Exception(
                 '"sites" parameter is incorrectly defined.\n '
-                'Incompatible parameters: "sites" and the multi-chain nomenclature "sites_X" where X is the chain'
+                'Incompatible parameters: "sites" and the multi-chain nomenclature '
+                '"sites_X" where X is the chain'
                 "Please choose one of the two ways to define titratble sites.\n"
                 "Automatic Example: sites = all\n"
                 "Residues NTR, 1, 5 and 8 in chain A \nExample: sites_A = 1N, 1, 5, 8"
@@ -70,7 +71,9 @@ def read_settings(filename):
 
     if not sites:
         raise Exception(
-            'Missing mandatory "sites" parameter\nTitratate all sites: sites = all\nTitrate all sites only from chain A: sites_A = all'
+            'Missing mandatory "sites" parameter\n'
+            "Titratate all sites: sites = all\n"
+            "Titrate all sites only from chain A: sites_A = all"
         )
 
     return sites, fixed_sites, parameters
@@ -87,7 +90,8 @@ A python module for flexible Poisson-Boltzmann based pKa calculations with proto
 Documentation can be found at https://pypka.readthedocs.io/en/latest/
 
 PypKa is distributed under a LGPL-3.0, however delphi4py depends on DelPhi which is proprietary.
-To use DelPhi the user is required to download the DelPhi license https://honiglab.c2b2.columbia.edu/software/cgi-bin/software.pl?input=DelPhi
+To use DelPhi the user is required to download the DelPhi license
+https://honiglab.c2b2.columbia.edu/software/cgi-bin/software.pl?input=DelPhi
 
 Example:
 python3 pypka.py params.dat --debug""",
@@ -122,7 +126,6 @@ python3 pypka.py params.dat --debug""",
 def CLI():
     # Read command line arguments
     sites, fixed_sites, parameters, debug = check_cli_args()
-
 
     Titration(parameters, sites=sites, fixed_sites=fixed_sites, debug=debug)
     print("CLI exited successfully")
