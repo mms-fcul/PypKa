@@ -130,7 +130,7 @@ format = "isort *.py pypka/clean/*.py && black pypka"
 lint = "mypy && flake8"
 publish = "python -m twine upload dist/*"
 test = "cd tests && pytest test.py"
-test_fast = "cd tests && pytest test.py -k 'ktp or invalid_ph_range'"
+test_fast = "cd tests && pytest test.py -k 'ktp or TestPKADR or invalid_ph_range'"
 
 [tool.pixi.tasks.bump]
 cmd = "bump2version {{ part }}"
