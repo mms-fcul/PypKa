@@ -159,11 +159,12 @@ Monte Carlo Parameters
    Number of sampling steps per pH, excluding equilibration. With adaptive
    stopping enabled this is a hard upper limit.
 
-.. object:: mc_convergence='disabled' (str)
+.. object:: mc_convergence='balanced' (str)
 
-   By default every pH runs for exactly ``mcsteps``. To stop early set
-   ``mc_convergence = conservative`` (0.003), ``balanced`` (0.004), or
-   ``fast`` (0.005). The three numeric targets are also accepted.
+   By default, ``balanced`` (0.004) enables early stopping. Other modes
+   are ``conservative`` (0.003) and ``fast`` (0.005). The three numeric
+   targets are also accepted. Set ``mc_convergence = disabled`` to run
+   exactly ``mcsteps`` samples per pH as in earlier versions.
 
    Each pH uses non-overlapping batches of 2,500 samples to estimate the
    standard error of every site protonation and tautomer probability.

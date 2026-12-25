@@ -69,14 +69,16 @@ random stream. The sampler caches current interaction indices, not energy
 sums, to preserve floating-point accumulation order. The saved-energy JSON
 format is unchanged.
 
-### Optional Monte Carlo early stopping
+### Monte Carlo early stopping
 
-Set `mc_convergence = balanced` in the CLI settings or pass
-`"mc_convergence": "balanced"` in the Python parameters. Choose
-`conservative` (0.003), `balanced` (0.004), or `fast` (0.005). These are
+The CLI and Python API default to `balanced` (0.004). Choose `conservative`
+(0.003) for a tighter target or `fast` (0.005) for a looser one. These are
 absolute Monte Carlo standard error targets, not pKa error bounds. The
-corresponding numeric values are also accepted. The default, `disabled`,
-runs exactly `mcsteps` samples at every pH.
+corresponding numeric values are also accepted.
+
+To reproduce fixed-length runs, set `mc_convergence = disabled` in the CLI
+settings or pass `"mc_convergence": "disabled"` in the Python parameters.
+This runs exactly `mcsteps` samples at every pH.
 
 With a mode enabled, each pH stops independently after three successful
 checks or at `mcsteps`, whichever comes first. Inspect
