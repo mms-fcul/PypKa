@@ -1,7 +1,7 @@
-import json
 import numpy as np
 from pypka.concurrency import run_mc
 from pypka.constants import KBOLTZ, PKAPLACEHOLDER, MAXNPKHALFS
+from pypka.mc.energies import save_energies
 
 
 def calcpKhalfs(pH, nsites, avgs, pmean, pKs, dpH):
@@ -9,19 +9,19 @@ def calcpKhalfs(pH, nsites, avgs, pmean, pKs, dpH):
         mean = avgs[site]
         p = pmean[site]
 
-        if p > 0.5 and mean <= 0.5 or p < 0.5 and mean >= 0.5:
-            pKhalf = pH - dpH * (mean - 0.5) / (mean - p)
-            for i in range(MAXNPKHALFS):
-                if pKs[site][i] == PKAPLACEHOLDER:
-                    pKs[site][i] = pKhalf
+        thresholds = (0.5, 1.5) if mean > p else (1.5, 0.5)
+        for threshold in thresholds:
+            if not (p > threshold >= mean or p < threshold <= mean):
+                continue
+            pKhalf = float(pH - dpH * (mean - threshold) / (mean - p))
+            row = pKs[site]
+            for i, value in enumerate(row):
+                if value is PKAPLACEHOLDER:
+                    row[i] = pKhalf
                     break
-
-        elif p > 1.5 and mean <= 1.5 or p < 1.5 and mean >= 1.5:
-            pKhalf = pH - dpH * (mean - 1.5) / (mean - p)
-            for i in range(MAXNPKHALFS):
-                if pKs[site][i] == PKAPLACEHOLDER:
-                    pKs[site][i] = pKhalf
-                    break
+            else:
+                if isinstance(row, list):
+                    row.append(pKhalf)
     return pKs
 
 
@@ -108,21 +108,7 @@ class MonteCarlo:
             "interactions_look": parallel.interactions_look,
         }
         if self.config.pypka_params.save_mc_energies:
-            all_sites = []
-            for site in self.config.parallel_params.all_sites:
-                site_id = f"{site.molecule.chain}_{site.res_name}_{site.res_number}"
-                all_sites.append(site_id)
-
-            to_json_dict = {
-                "all_sites": all_sites,
-                "states_ddG": parallel.states_ddG,
-                **energies,
-            }
-
-            json_object = json.dumps(to_json_dict, indent=4)
-
-            with open(self.config.pypka_params.save_mc_energies, "w") as f_out:
-                f_out.write(json_object)
+            save_energies(self.config, energies)
 
         results, coupled = run_mc(self.config, energies)
 
@@ -139,9 +125,7 @@ class MonteCarlo:
         self.coupled_sites_pairs = list(coupled)
 
     def get_pkas(self):
-        pKs = np.array(
-            [[PKAPLACEHOLDER for ii in range(MAXNPKHALFS)] for i in range(self.nsites)]
-        )
+        pKs = np.full((self.nsites, MAXNPKHALFS), PKAPLACEHOLDER).tolist()
 
         self.total_tit_curve = {}
         prev_prots = None
@@ -161,16 +145,11 @@ class MonteCarlo:
 
             prev_prots = ph_avgs_prots
 
-        pKas = pKs
-
         text_pks = ""
         text_prots = "#pH      "
-        c = -1
-        for i in pKas:
-            c += 1
-            pK = i[0]
-            site = self.sites[c]
-            site.setpK(pK)
+        for site, transitions in zip(self.sites, pKs):
+            site.setpKs(value for value in transitions if value is not PKAPLACEHOLDER)
+            pK = site.getpK()
             chain = site.molecule.chain
             sitename = site.getName()
             resnumb = site.getResNumber(correct_icode=True)

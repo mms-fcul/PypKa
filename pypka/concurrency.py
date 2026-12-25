@@ -16,7 +16,7 @@ from delphi4py import DelPhi4py
 
 from pypka.constants import KBOLTZ
 from pypka.log import checkDelPhiErrors
-from pypka.mc.mc import interaction_rows, prepare_mc, sample_chunks, sample_mc
+from pypka.mc.mc import interaction_rows, prepare_mc, sample_chunks
 
 # Each DelPhi process installs its own solver job.
 _worker: ContextVar[Callable[[int], object]] = ContextVar("worker")
@@ -44,6 +44,8 @@ def _progress(label, completed, total, start):
 def run_jobs(config, job, arguments, label=None, *, processes=False):
     """Use threads for GIL-free kernels and isolated processes for DelPhi."""
     count = len(arguments)
+    if label and not config.pypka_params.progress:
+        label = None
     workers = min(config.pypka_params.ncpus, count)
     if not workers:
         return []
@@ -190,14 +192,15 @@ def _interaction_rows(config, signs, blocks):
     return [row for batch in run_jobs(config, job, batches) for row in batch]
 
 
-def _schedule_chains(chains, workers):
+def _schedule_chains(chains, workers, progress=True):
     """Requeue each unfinished pH only after its previous slice has stopped."""
     start = monotonic()
     results = [None] * len(chains)
     if workers == 1:
         for i, chain in enumerate(chains):
             results[i] = next(result for result in chain if result is not None)
-            _progress("MC", i + 1, len(chains), start)
+            if progress:
+                _progress("MC", i + 1, len(chains), start)
         return results
     completed = 0
     done = SimpleQueue()
@@ -217,35 +220,59 @@ def _schedule_chains(chains, workers):
             else:
                 results[i] = result
                 completed += 1
-                _progress("MC", completed, len(chains), start)
+                if progress:
+                    _progress("MC", completed, len(chains), start)
     return results
 
 
-def _adaptive_chain(prepared, limit, eqsteps, seed, ph, target):
+_MC_BATCH = 2500
+
+
+def _sample_chain(prepared, limit, eqsteps, seed, ph, target, slice_steps):
     """Track batch means online without retaining the trajectory."""
-    batch = 2500
-    previous = 0
+    batch = _MC_BATCH
+    totals = 0
     sum_squares = 0
     passes = 0
+    next_slice = slice_steps
     chunks = sample_chunks(prepared, limit, eqsteps, seed, ph, batch, snapshots=True)
-    for n, result in enumerate(chunks, 1):
-        steps = n * batch
-        if steps >= limit:
-            yield result
-            return
+    for end, result in enumerate(chunks, 1):
+        steps = min(end * batch, limit)
+        n = steps // batch
         averages, counts, _ = result
-        totals = np.concatenate((averages, counts.ravel()))
-        sum_squares += ((totals - previous) / batch) ** 2
-        previous = totals
-        if steps < 50000 or steps % 5000:
-            continue
-        # Maximum squared standard error across site and tautomer probabilities.
-        ss = sum_squares - n * (totals / steps) ** 2
-        passes = passes + 1 if ss.max() <= target**2 * n * (n - 1) else 0
-        if passes == 3:
-            yield result
-            return
-        yield None
+        # Keep a partial final batch in the result but not in the MCSE.
+        if steps % batch == 0:
+            previous = totals
+            totals = np.concatenate((averages, counts.ravel()))
+            sum_squares += ((totals - previous) / batch) ** 2
+        check = target is not None and steps >= 50000 and steps % 5000 == 0
+        if n >= 2 and (check or steps == limit):
+            ss = sum_squares - n * (totals / (n * batch)) ** 2
+        if check:
+            passes = passes + 1 if ss.max() <= target**2 * n * (n - 1) else 0
+        if passes == 3 or steps == limit:
+            break
+        if check or steps >= next_slice:
+            next_slice += slice_steps
+            yield None
+
+    site = state = mcse = None
+    if n >= 2:
+        index = int(ss.argmax())
+        mcse = float(max(0.0, ss[index]) / (n * (n - 1))) ** 0.5
+        if index < len(averages):
+            site, state = index, "protonation"
+        else:
+            site, state = divmod(index - len(averages), counts.shape[1])
+    status = "fixed" if target is None else "capped"
+    yield result, {
+        "steps": steps,
+        "status": "converged" if passes == 3 else status,
+        "reached_cap": steps == limit,
+        "max_mcse": mcse,
+        "limiting_site_index": site,
+        "limiting_state": state,
+    }
 
 
 def run_mc(config, energies):
@@ -257,19 +284,21 @@ def run_mc(config, energies):
     # Only split the last full wave and the uneven tail. Earlier waves can
     # already fill the pool, and short slices cost more to dispatch than save.
     tail = count % workers
-    chunk = max(1024, (params.mcsteps + 15) // 16)
-    if params.mc_target is not None and params.mcsteps > 60000:
-        chains = [
-            _adaptive_chain(*args, ph, params.mc_target) for ph in params.pH_values
-        ]
-        results = _schedule_chains(chains, min(workers, count))
-    elif count > workers and tail and chunk < params.mcsteps:
-        split_at = count - workers - tail
-        chains = [
-            sample_chunks(*args, ph, params.mcsteps if i < split_at else chunk)
-            for i, ph in enumerate(params.pH_values)
-        ]
-        results = _schedule_chains(chains, workers)
-    else:
-        results = run_jobs(config, partial(sample_mc, *args), params.pH_values, "MC")
+    chunk = max(_MC_BATCH, (params.mcsteps + 15) // 16)
+    split_at = count
+    if params.mc_target is None and count > workers and tail:
+        split_at -= workers + tail
+    chains = [
+        _sample_chain(
+            *args, ph, params.mc_target, params.mcsteps if i < split_at else chunk
+        )
+        for i, ph in enumerate(params.pH_values)
+    ]
+    progress = getattr(config.pypka_params, "progress", True)
+    runs = _schedule_chains(chains, min(workers, count), progress) if count else []
+    results = [result for result, _ in runs]
+    if hasattr(config, "parallel_params"):
+        config.parallel_params.mc_diagnostics = {
+            ph: info for ph, (_, info) in zip(params.pH_values, runs)
+        }
     return results, zip(prepared.pair1, prepared.pair2)

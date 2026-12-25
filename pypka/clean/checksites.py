@@ -521,13 +521,17 @@ def make_delphi_inputfile(config, f_in, f_out, molecules, fixed_sites):  # noqa:
     return sequence
 
 
-def fix_fixed_sites(molecules, fixed_sites, fname):
+def fix_fixed_sites(molecules, fixed_sites, fname):  # noqa: C901
     for chain in fixed_sites:
         for site, state in list(fixed_sites[chain].items()):
             if isinstance(site, str) and site[-1] in "NC":
                 del fixed_sites[chain][site]
                 site = int(site[:-1]) + TERMINAL_OFFSET
                 fixed_sites[chain][site] = state
+            if site not in molecules[chain].sites:
+                raise ValueError(f"Fixed site {chain}:{site} was not prepared")
+            if state > len(molecules[chain].sites[site].tautomers):
+                raise ValueError(f"Invalid fixed state {state} for {chain}:{site}")
 
     for molecule in molecules.values():
         chain = molecule.chain

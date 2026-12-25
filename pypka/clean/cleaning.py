@@ -229,15 +229,16 @@ def cleanPDB(  # noqa: C901
     if automatic_sites:
         old_ctrs = {}
         for chain in chains_res:
+            old_ctrs[chain] = []
             for resnumb, resname in chains_res[chain].items():
-                old_ctrs[chain] = []
                 if isinstance(resnumb, str) and resname == "CTR":
                     old_ctrs[chain] += [int(resnumb)]
 
         new_ctrs = identify_cter(inputpqr, old_ctrs)
 
         for chain, resnumbs in new_ctrs.items():
-            for resnumb in resnumbs:
+            # identify_cter reports a match for each terminal oxygen.
+            for resnumb in dict.fromkeys(resnumbs):
                 chains_res[chain][str(resnumb)] = "CTR"
                 molecules[chain].CTR += [resnumb]
                 sID = molecules[chain].addSite(resnumb + TERMINAL_OFFSET)

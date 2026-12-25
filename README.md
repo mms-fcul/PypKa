@@ -66,8 +66,9 @@ pH starts its own random number stream from the configured seed. When pH
 values do not divide evenly among workers, long simulations can pause and
 resume on another thread without repeating equilibration or resetting the
 random stream. The sampler caches current interaction indices, not energy
-sums, to preserve floating-point accumulation order. The saved-energy JSON
-format is unchanged.
+sums, to preserve floating-point accumulation order. New saved-energy files
+include site identities and calculation metadata. Both JSON and compressed
+NPZ are supported; legacy JSON remains readable for MC sampling.
 
 ### Monte Carlo early stopping
 
