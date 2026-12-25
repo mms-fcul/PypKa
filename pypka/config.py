@@ -39,7 +39,7 @@ def validate_sites(sites):
         raise ValueError("Cannot mix automatic and explicit sites across chains")
 
 
-def validate_fixed_sites(fixed_sites, sites):
+def validate_fixed_sites(fixed_sites, sites):  # noqa: C901
     """Normalize residue numbers without losing terminal N/C identifiers."""
     if fixed_sites is None:
         return {}
@@ -108,7 +108,7 @@ class Config:
         else:
             return None
 
-    def filter_params(self, parameters):
+    def filter_params(self, parameters):  # noqa: C901
         """Checks the validity of the input parameters
 
         Args:

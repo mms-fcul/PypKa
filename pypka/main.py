@@ -26,7 +26,6 @@ from pypka.constants import (
 )
 from pypka.molecule import Molecule
 from pypka.manifest import snapshot_inputs
-from pypka.site_id import SiteID
 from pypka.mc.energies import load_energies
 from pypka.mc.run_mc import MonteCarlo
 from pdbmender.utils import correct_insertion_codes
