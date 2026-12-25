@@ -1,12 +1,11 @@
-from pypka.config import Config
 from pypka.constants import TERMINAL_OFFSET
 from pdbmender.postprocess import fix_structure_states
 
 
-def write_output_structure(sites, molecules, delphi_input_content):
-    outputname = Config.pypka_params["f_structure_out"]
-    pH = float(Config.pypka_params["f_structure_out_pH"])
-    ff_out = Config.pypka_params["ff_structure_out"]
+def write_output_structure(config, sites, molecules, delphi_input_content):
+    outputname = config.pypka_params["f_structure_out"]
+    pH = float(config.pypka_params["f_structure_out_pH"])
+    ff_out = config.pypka_params["ff_structure_out"]
 
     sites_ = {}
     for site in sites:
@@ -57,5 +56,5 @@ def write_output_structure(sites, molecules, delphi_input_content):
         delphi_input_content,
         renumbered,
         TERMINAL_OFFSET,
-        Config.pypka_params["pdb2pqr_inputfile"]
+        config.pypka_params["pdb2pqr_inputfile"],
     )

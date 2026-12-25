@@ -1,8 +1,7 @@
-import json
 import numpy as np
-from pypka.config import Config
-from pypka.concurrency import runMCCalcs, startPoolProcesses
+from pypka.concurrency import run_mc
 from pypka.constants import KBOLTZ, PKAPLACEHOLDER, MAXNPKHALFS
+from pypka.mc.energies import save_energies
 
 
 def calcpKhalfs(pH, nsites, avgs, pmean, pKs, dpH):
@@ -10,32 +9,33 @@ def calcpKhalfs(pH, nsites, avgs, pmean, pKs, dpH):
         mean = avgs[site]
         p = pmean[site]
 
-        if p > 0.5 and mean <= 0.5 or p < 0.5 and mean >= 0.5:
-            pKhalf = pH - dpH * (mean - 0.5) / (mean - p)
-            for i in range(MAXNPKHALFS):
-                if pKs[site][i] == PKAPLACEHOLDER:
-                    pKs[site][i] = pKhalf
+        thresholds = (0.5, 1.5) if mean > p else (1.5, 0.5)
+        for threshold in thresholds:
+            if not (p > threshold >= mean or p < threshold <= mean):
+                continue
+            pKhalf = float(pH - dpH * (mean - threshold) / (mean - p))
+            row = pKs[site]
+            for i, value in enumerate(row):
+                if value is PKAPLACEHOLDER:
+                    row[i] = pKhalf
                     break
-
-        elif p > 1.5 and mean <= 1.5 or p < 1.5 and mean >= 1.5:
-            pKhalf = pH - dpH * (mean - 1.5) / (mean - p)
-            for i in range(MAXNPKHALFS):
-                if pKs[site][i] == PKAPLACEHOLDER:
-                    pKs[site][i] = pKhalf
-                    break
+            else:
+                if isinstance(row, list):
+                    row.append(pKhalf)
     return pKs
 
 
 class MonteCarlo:
     """Monte Carlo Simulation"""
 
-    def __init__(self, sites):
+    def __init__(self, sites, config):
+        self.config = config
         self.sites = sites
         self.nsites = len(sites)
 
         if (
-            not Config.pypka_params["load_mc_energies"]
-            and not Config.pypka_params["load_mc_energies_dict"]
+            not self.config.pypka_params["load_mc_energies"]
+            and not self.config.pypka_params["load_mc_energies_dict"]
         ):
             self.init_mc_vars()
         self.run()
@@ -56,7 +56,7 @@ class MonteCarlo:
         possible_states_g = [[] for _ in self.sites]
         possible_states_occ = [[] for _ in self.sites]
 
-        temperature = float(Config.pypka_params["temp"])
+        temperature = float(self.config.pypka_params["temp"])
         isite = -1
         for site in self.sites:
             isite += 1
@@ -83,78 +83,57 @@ class MonteCarlo:
             possible_states_occ[isite].append(prot_state)
             possible_states_g[isite].append(0.0)
 
-        maxstates = max(Config.parallel_params.npossible_states)
-        interactions_look = Config.parallel_params.interactions_look
+        maxstates = max(self.config.parallel_params.npossible_states)
+        interactions_look = self.config.parallel_params.interactions_look
 
         resize_list_of_lists(possible_states_g, maxstates)
         resize_list_of_lists(possible_states_occ, maxstates, filler=-500)
         resize_list_of_lists(interactions_look, maxstates, filler=-500)
 
-        Config.parallel_params.possible_states_g = possible_states_g
-        Config.parallel_params.possible_states_occ = possible_states_occ
-        Config.parallel_params.states_ddG = states_ddG
+        self.config.parallel_params.possible_states_g = possible_states_g
+        self.config.parallel_params.possible_states_occ = possible_states_occ
+        self.config.parallel_params.states_ddG = states_ddG
 
     def run(self):
         """Run a MC sim"""
-        params = Config.mc_params
+        params = self.config.mc_params
         self.pH_values = params.pH_values
 
-        if Config.pypka_params.save_mc_energies:
-            all_sites = []
-            for site in Config.parallel_params.all_sites:
-                site_id = f"{site.molecule.chain}_{site.res_name}_{site.res_number}"
-                all_sites.append(site_id)
+        parallel = self.config.parallel_params
+        energies = {
+            "npossible_states": parallel.npossible_states,
+            "possible_states_g": parallel.possible_states_g,
+            "possible_states_occ": parallel.possible_states_occ,
+            "interactions": parallel.interactions,
+            "interactions_look": parallel.interactions_look,
+        }
+        if self.config.pypka_params.save_mc_energies:
+            save_energies(self.config, energies)
 
-            to_json_dict = {
-                "all_sites": all_sites,
-                "npossible_states": Config.parallel_params.npossible_states,
-                "possible_states_g": Config.parallel_params.possible_states_g,
-                "states_ddG": Config.parallel_params.states_ddG,
-                "possible_states_occ": Config.parallel_params.possible_states_occ,
-                "interactions": Config.parallel_params.interactions,
-                "interactions_look": Config.parallel_params.interactions_look,
-            }
-
-            json_object = json.dumps(to_json_dict, indent=4)
-
-            with open(Config.pypka_params.save_mc_energies, "w") as f_out:
-                f_out.write(json_object)
-
-        ncpus = min(Config.pypka_params["ncpus"], self.nsites)
-        results = startPoolProcesses(
-            runMCCalcs,
-            self.pH_values,
-            ncpus,
-            assign="ordered",
-            merged_results=True,
-        )
+        results, coupled = run_mc(self.config, energies)
 
         self.counts_all = []
         self.avgs_all = []
         self.final_states = []
-        self.coupled_sites_pairs = []
-
-        for i in results:
-            self.avgs_all.append(i[0])
-            self.counts_all.append(i[1])
-            self.final_states.append(i[3])
-            self.coupled_sites_pairs.append(i[4])
-        self.coupled_sites_pairs = self.coupled_sites_pairs[0]
+        self.steps = []
+        for averages, counts, states in results:
+            # Each site records exactly one state per post-equilibration step.
+            self.steps.append(int(counts[0].sum()))
+            self.avgs_all.append(averages)
+            self.counts_all.append(counts)
+            self.final_states.append(states)
+        self.coupled_sites_pairs = list(coupled)
 
     def get_pkas(self):
-        mcsteps = Config.mc_params["mcsteps"]
-
-        pKs = np.array(
-            [[PKAPLACEHOLDER for ii in range(MAXNPKHALFS)] for i in range(self.nsites)]
-        )
+        pKs = np.full((self.nsites, MAXNPKHALFS), PKAPLACEHOLDER).tolist()
 
         self.total_tit_curve = {}
         prev_prots = None
         for pHstep, pH in enumerate(self.pH_values):
-            ph_avgs_prots = self.avgs_all[pHstep] / mcsteps
+            ph_avgs_prots = self.avgs_all[pHstep] / self.steps[pHstep]
             self.total_tit_curve[pH] = sum(ph_avgs_prots) / self.nsites
 
-            if pHstep > 0:
+            if prev_prots is not None:
                 pKs = calcpKhalfs(
                     pH,
                     self.nsites,
@@ -164,18 +143,13 @@ class MonteCarlo:
                     pH - self.pH_values[pHstep - 1],
                 )
 
-            prev_prots = ph_avgs_prots[:]
-
-        pKas = pKs
+            prev_prots = ph_avgs_prots
 
         text_pks = ""
         text_prots = "#pH      "
-        c = -1
-        for i in pKas:
-            c += 1
-            pK = i[0]
-            site = self.sites[c]
-            site.setpK(pK)
+        for site, transitions in zip(self.sites, pKs):
+            site.setpKs(value for value in transitions if value is not PKAPLACEHOLDER)
+            pK = site.getpK()
             chain = site.molecule.chain
             sitename = site.getName()
             resnumb = site.getResNumber(correct_icode=True)
@@ -187,11 +161,10 @@ class MonteCarlo:
         self.text_prots = text_prots
 
     def get_tit_states(self):
-        mcsteps = Config.mc_params["mcsteps"]
-
         for pHstep, pH in enumerate(self.pH_values):
             self.text_prots += "\n{pH:5.2f}".format(pH=pH)
 
+            mcsteps = self.steps[pHstep]
             ph_avgs_prots = self.avgs_all[pHstep] / mcsteps
             ph_taut_probs = self.counts_all[pHstep] / mcsteps
 
@@ -226,8 +199,8 @@ class MonteCarlo:
         """Get coupled sites"""
         self.coupled_sites_dict = {}
         for sitei1, sitei2 in self.coupled_sites_pairs:
-            site1 = Config.parallel_params.all_sites[sitei1]
-            site2 = Config.parallel_params.all_sites[sitei2]
+            site1 = self.config.parallel_params.all_sites[sitei1]
+            site2 = self.config.parallel_params.all_sites[sitei2]
 
             if site1 not in self.coupled_sites_dict:
                 self.coupled_sites_dict[site1] = []

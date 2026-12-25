@@ -9,7 +9,7 @@ The argument :code:`ffinput` needs to be set to the appropriate nomenclature sch
    :caption: parameters.dat
       
    structure       = amber.pdb     # Input structure file name
-   ncpus           = -1            # Number of processes (-1 for maximum allowed)
+   ncpus           = -1            # Maximum workers (-1 for physical CPU count)
    epsin           = 15            # Dielectric constant of the protein
    ionicstr        = 0.1           # Ionic strength of the medium (M)
    pbc_dimensions  = 0             # PB periodic boundary conditions (0 for solvated proteins and 2 for lipidic systems)

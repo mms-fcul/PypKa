@@ -1,6 +1,5 @@
 import os
 
-from pypka.config import Config
 from pypka.constants import (
     LIPID_RESIDUES,
     NUCLEIC_ACIDS,
@@ -30,7 +29,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-def inputPDBCheck(filename, sites, clean_pdb):  # noqa: C901
+def inputPDBCheck(config, filename, sites, clean_pdb):  # noqa: C901
     """
     Returns: chains_length, chains_res
     """
@@ -88,10 +87,10 @@ def inputPDBCheck(filename, sites, clean_pdb):  # noqa: C901
                     and str(resnumb) in sites[chain]
                 ):
                     if (
-                        Config.pypka_params["ffinput"] == "CHARMM"
+                        config.pypka_params["ffinput"] == "CHARMM"
                         and resname in ("HSD", "HSE", "HSP")
                     ) or (
-                        Config.pypka_params["ffinput"] == "AMBER"
+                        config.pypka_params["ffinput"] == "AMBER"
                         and resname in ("HID", "HIE", "HIP")
                     ):
                         resname = "HIS"
@@ -193,6 +192,7 @@ def get_pdb_Hs(pdbname, chains_res):
 
 
 def cleanPDB(  # noqa: C901
+    config,
     pdb_filename,
     final_pdb,
     molecules,
@@ -201,7 +201,9 @@ def cleanPDB(  # noqa: C901
     inputpqr="clean.pqr",
     outputpqr="cleaned_tau.pqr",
 ):
-    remove_membrane_n_rna(pdb_filename, Config.pypka_params["pdb2pqr_inputfile"])
+    remove_membrane_n_rna(
+        config, pdb_filename, config.pypka_params["pdb2pqr_inputfile"]
+    )
     if " " in molecules.keys():
         molecules["_"] = molecules[" "]
         del molecules[" "]
@@ -211,12 +213,12 @@ def cleanPDB(  # noqa: C901
     logfile = "LOG_pdb2pqr"
 
     _ = mend_pdb(
-        Config.pypka_params["pdb2pqr_inputfile"],
+        config.pypka_params["pdb2pqr_inputfile"],
         inputpqr,
-        Config.pypka_params["ff_family"],
-        Config.pypka_params["ff_family"],
+        config.pypka_params["ff_family"],
+        config.pypka_params["ff_family"],
         logfile=logfile,
-        hopt=Config.pypka_params["pdb2pqr_h_opt"],
+        hopt=config.pypka_params["pdb2pqr_h_opt"],
     )
 
     chains_res, cys_bridges = rm_cys_bridges(chains_res, logfile)
@@ -227,27 +229,28 @@ def cleanPDB(  # noqa: C901
     if automatic_sites:
         old_ctrs = {}
         for chain in chains_res:
+            old_ctrs[chain] = []
             for resnumb, resname in chains_res[chain].items():
-                old_ctrs[chain] = []
                 if isinstance(resnumb, str) and resname == "CTR":
                     old_ctrs[chain] += [int(resnumb)]
 
         new_ctrs = identify_cter(inputpqr, old_ctrs)
 
         for chain, resnumbs in new_ctrs.items():
-            for resnumb in resnumbs:
+            # identify_cter reports a match for each terminal oxygen.
+            for resnumb in dict.fromkeys(resnumbs):
                 chains_res[chain][str(resnumb)] = "CTR"
                 molecules[chain].CTR += [resnumb]
                 sID = molecules[chain].addSite(resnumb + TERMINAL_OFFSET)
                 molecules[chain].addTautomers(sID, TITRABLETAUTOMERS["CTR"], "CTR")
 
-    if Config.pypka_params["f_structure_out"]:
+    if config.pypka_params["f_structure_out"]:
         hs_pdb = "Hs.pqr"
-        ff_out = Config.pypka_params["ff_structure_out"]
+        ff_out = config.pypka_params["ff_structure_out"]
         if ff_out == "gromos_cph":
             ff_out = "gromos"
         mend_pdb(
-            Config.pypka_params["pdb2pqr_inputfile"],
+            config.pypka_params["pdb2pqr_inputfile"],
             hs_pdb,
             ff_out,
             ff_out,
@@ -260,7 +263,7 @@ def cleanPDB(  # noqa: C901
     nontitrating_lines = add_tautomers(
         inputpqr,
         chains_res,
-        Config.pypka_params["ff_family"],
+        config.pypka_params["ff_family"],
         outputpqr,
         to_exclude=to_exclude,
         terminal_offset=TERMINAL_OFFSET,
@@ -272,7 +275,7 @@ def cleanPDB(  # noqa: C901
         f_new.write(content + nontitrating_lines)
 
     rna_pqr = None
-    write_final_pdb(pdb_filename, outputpqr, final_pdb, rna_pqr)
+    write_final_pdb(config, pdb_filename, outputpqr, final_pdb, rna_pqr)
 
     tmpfiles = (
         "addhtaut_cleaned.pdb",
@@ -285,21 +288,21 @@ def cleanPDB(  # noqa: C901
         "Hs.pqr",
     )
     for filename in tmpfiles:
-        if not Config.debug and os.path.isfile(filename):
+        if not config.debug and os.path.isfile(filename):
             os.remove(filename)
     if (
-        not Config.debug
-        and os.path.isfile(Config.pypka_params["pdb2pqr_inputfile"])
-        and not Config.pypka_params.structure_output
+        not config.debug
+        and os.path.isfile(config.pypka_params["pdb2pqr_inputfile"])
+        and not config.pypka_params.structure_output
     ):
-        os.remove(Config.pypka_params["pdb2pqr_inputfile"])
+        os.remove(config.pypka_params["pdb2pqr_inputfile"])
 
     return chains_res
 
 
-def remove_membrane_n_rna(pdbfile, outfile):  # noqa: C901
+def remove_membrane_n_rna(config, pdbfile, outfile):  # noqa: C901
     protein_lines = ""
-    to_remove = LIPID_RESIDUES + list(Config.pypka_params.LIPIDS.values())
+    to_remove = LIPID_RESIDUES + list(config.pypka_params.LIPIDS.values())
 
     with open(pdbfile) as f:
         for line in f:
@@ -309,14 +312,14 @@ def remove_membrane_n_rna(pdbfile, outfile):  # noqa: C901
                 insertion_code = line[26].strip()
                 if insertion_code:
                     continue
-                if aname[0] == "H" and Config.pypka_params["remove_hs"]:
+                if aname[0] == "H" and config.pypka_params["remove_hs"]:
                     continue
 
-                if Config.pypka_params["ffinput"] == "CHARMM":
+                if config.pypka_params["ffinput"] == "CHARMM":
                     if resname in ("HSD", "HSE"):
                         resname = "HSP"
 
-                if Config.pypka_params["ffinput"] == "AMBER":
+                if config.pypka_params["ffinput"] == "AMBER":
                     if resname in ("HID", "HIE"):
                         resname = "HIP"
 
@@ -356,7 +359,7 @@ def pqr2pdb(line, counter):
     )
 
 
-def write_final_pdb(pdb_filename, outputpqr, final_pdb, rna_inputpqr):  # noqa: C901
+def write_final_pdb(config, pdb_filename, outputpqr, final_pdb, rna_inputpqr):  # noqa: C901
     with open(pdb_filename) as f:
         box = None
         for line in f:
@@ -386,20 +389,24 @@ def write_final_pdb(pdb_filename, outputpqr, final_pdb, rna_inputpqr):  # noqa: 
 
     keep_membrane = False
     keep_ions = False
-    if Config.delphi_params["pbc_dim"] == 2:
+    if config.delphi_params["pbc_dim"] == 2:
         keep_membrane = True
 
-    if Config.pypka_params["keep_ions"]:
+    if config.pypka_params["keep_ions"]:
         keep_ions = True
     if keep_ions or keep_membrane:
         add_non_protein(
-            pdb_filename, final_pdb, keep_membrane=keep_membrane, keep_ions=keep_ions
+            config,
+            pdb_filename,
+            final_pdb,
+            keep_membrane=keep_membrane,
+            keep_ions=keep_ions,
         )
 
-    add_all_deleted(pdb_filename, final_pdb)
+    add_all_deleted(config, pdb_filename, final_pdb)
 
 
-def add_all_deleted(pdb_filename, final_pdb):
+def add_all_deleted(config, pdb_filename, final_pdb):
     def get_all_resnames(pdb_f):
         all_res_types = set()
         with open(pdb_f) as f:
@@ -413,7 +420,7 @@ def add_all_deleted(pdb_filename, final_pdb):
     final_res = get_all_resnames(final_pdb)
 
     delphi_res = set()
-    with open(Config.pypka_params["f_siz"]) as f:
+    with open(config.pypka_params["f_siz"]) as f:
         for line in f:
             if len(line.split()) == 3:
                 resname = line[6:10].strip()
@@ -439,7 +446,9 @@ def add_all_deleted(pdb_filename, final_pdb):
         f.write("".join(to_add))
 
 
-def add_non_protein(pdbfile_origin, add_to_pdb, keep_membrane=False, keep_ions=False):
+def add_non_protein(
+    config, pdbfile_origin, add_to_pdb, keep_membrane=False, keep_ions=False
+):
     new_file_body = ""
 
     with open(add_to_pdb) as f:
@@ -461,9 +470,9 @@ def add_non_protein(pdbfile_origin, add_to_pdb, keep_membrane=False, keep_ions=F
                             last_anumb, aname, resname, resnumb, x, y, z, chain=" "
                         )
 
-                    if resname in list(Config.pypka_params.LIPIDS.values()):
+                    if resname in list(config.pypka_params.LIPIDS.values()):
                         aname, resname, to_include = convert_FF_atomnames(
-                            aname, resname
+                            config, aname, resname
                         )
                         if to_include:
                             last_anumb += 1
@@ -489,9 +498,9 @@ def add_non_protein(pdbfile_origin, add_to_pdb, keep_membrane=False, keep_ions=F
         f_new.write(new_file_body)
 
 
-def convert_FF_atomnames(aname, resname):
-    popc_resname = Config.pypka_params.LIPIDS["POPC"]
-    chol_resname = Config.pypka_params.LIPIDS["cholesterol"]
+def convert_FF_atomnames(config, aname, resname):
+    popc_resname = config.pypka_params.LIPIDS["POPC"]
+    chol_resname = config.pypka_params.LIPIDS["cholesterol"]
 
     lookup = [
         ((" N  ", popc_resname), ("NTM", "CHL")),
