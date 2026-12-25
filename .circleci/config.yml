@@ -57,11 +57,11 @@ jobs:
             fi
       - install_pixi
       - run:
-          name: run tests on << parameters.python_env >>
+          name: run fast tests on << parameters.python_env >>
           command: |
             set -e
             source "$BASH_ENV"
-            pixi run -e << parameters.python_env >> test
+            pixi run --locked -e << parameters.python_env >> test_fast
 
 workflows:
   test-all-supported-pythons:

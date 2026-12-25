@@ -32,8 +32,9 @@ This repository is managed with [Pixi](https://pixi.sh).
 
 ```bash
 pixi install
-pixi run test
-pixi run lint  # mypy and flake8, also run by CircleCI
+pixi run test_fast  # CircleCI subset
+pixi run test       # full regression suite
+pixi run lint       # mypy and flake8, also run by CircleCI
 ```
 
 PypKa supports CPython 3.9 through 3.14. One Pixi environment is provided per

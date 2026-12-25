@@ -85,6 +85,11 @@ Ready to contribute? Here's how to set up `pypka` for local development.
     $ pixi run lint
     $ pixi run test
 
+   CircleCI runs ``test_fast`` on Python 3.9 through 3.14. It covers the
+   KTP CLI and API calculations, invalid pH ranges and PKAD-R scoring.
+   To reproduce one job, run ``pixi run --locked -e py312 test_fast``.
+   Use ``pixi run test`` for the full suite, including larger proteins.
+
    ``lint`` runs mypy and flake8 with the settings in ``.mypy.ini`` and
    ``.flake8``. To reproduce the CircleCI job, run
    ``pixi run --locked -e py312 lint``.
