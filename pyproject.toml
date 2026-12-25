@@ -109,6 +109,30 @@ setuptools = "*"
 tox = "*"
 twine = "*"
 
+# Optional Poisson-Boltzmann solver (pb_solver = ngpb_lite). It is not published
+# on PyPI and needs a C++ toolchain with CGAL/Boost, so it is only offered here.
+# nextgenpb-lite supports Python 3.10-3.13. It is installed from a fork that
+# skips the mesh refinement passes that change nothing, which make the grid
+# construction ~2.5x faster without changing the results.
+[tool.pixi.feature.ngpb.dependencies]
+cxx-compiler = "*"
+cmake = "*"
+ninja = "*"
+make = "*"
+zlib = "*"
+cgal-cpp = "*"
+libboost-devel = "*"
+gmp = "*"
+mpfr = "*"
+tbb-devel = "*"
+scikit-build-core = ">=0.10"
+
+[tool.pixi.feature.ngpb.pypi-dependencies]
+nextgenpb-lite = { git = "https://github.com/pedrishi/NextGenPB", branch = "nextgenpb-lite-pypka" }
+
+[tool.pixi.feature.ngpb.pypi-options]
+no-build-isolation = ["nextgenpb-lite"]
+
 [tool.pixi.feature.docs.pypi-dependencies]
 recommonmark = "*"
 sphinx = "*"
@@ -120,6 +144,7 @@ py39 = { features = ["runtime", "py39", "dev"] }
 py310 = { features = ["runtime", "py310", "dev"] }
 py311 = { features = ["runtime", "py311", "dev"] }
 py312 = { features = ["runtime", "py312", "dev"] }
+ngpb = { features = ["runtime", "py312", "dev", "ngpb"] }
 py313 = { features = ["runtime", "py313", "dev"] }
 py314 = { features = ["runtime", "py314", "dev"] }
 
