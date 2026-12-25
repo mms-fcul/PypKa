@@ -499,32 +499,124 @@ def test_workspace_cleanup_after_failure(tmp_path, monkeypatch):
     assert not workspaces[0].exists()
 
 
-def test_nlit_fine_only_applies_to_the_finest_runs(tmp_path):
-    from unittest.mock import Mock
-
+@pytest.fixture
+def delphi_backend():
     from pypka.config import DelPhiConfig
     from pypka.pb_backends.delphi import DelPhiBackend
 
-    params = DelPhiConfig()
+    config = SimpleNamespace(delphi_params=DelPhiConfig(), debug=False)
+    return DelPhiBackend(config)
+
+
+@pytest.mark.parametrize(
+    "reach, scales",
+    [
+        (36.0, (1, 4)),
+        (36.1, (0.5, 1, 4)),
+        (72.0, (0.5, 1, 4)),
+        (100.0, (0.36, 1, 4)),
+    ],
+)
+def test_site_centered_grids(monkeypatch, tmp_path, delphi_backend, reach, scales):
+    from delphi4py import DelPhi4py
+
+    monkeypatch.chdir(tmp_path)
+
+    def read_files(molecule):
+        molecule.p_atpos[0][1] = 10 - reach + 1.5
+        molecule.p_rad3[0] = 1.5
+        Path(molecule.outputfile).touch()
+
+    calls = []
+
+    def record_stage(molecule, **kwargs):
+        calls.append(kwargs)
+        warning = "WARNING: part of system outside the box!"
+        Path(kwargs["outputfile"]).write_text(warning if len(calls) > 1 else "")
+        molecule.p_sitpot_list = [0.0]
+
+    monkeypatch.setattr(DelPhi4py, "readFiles", read_files)
+    monkeypatch.setattr(DelPhi4py, "runDelPhi", record_stage)
+    Path("input.pdb").write_text("ATOM  1\n")
+    molecule = delphi_backend.create_molecule("crg", "siz", "input.pdb", "LOG_read")
+    delphi_backend.adapt_grid(molecule, [[0, 0, 0], [0, 10, 0]])
+    delphi_backend.solve_titrating_molecule(molecule, [0, 0, 0], "site", "LOG_site")
+
+    params = delphi_backend.config.delphi_params
+    assert molecule.igrid == params["gsize"] == 81
+    scales = pytest.approx(scales)
+    assert params.focusing_scales == scales
+    assert [c["scale"] for c in calls] == scales
+    used = params.focusing_scales
+    assert [c["scale_prefocus"] for c in calls] == [used[0], *used[:-1]]
+    assert [c["ibctyp"] for c in calls] == [4] + [3] * (len(used) - 1)
+    assert [c["out_phi"] for c in calls] == [True] * (len(used) - 1) + [False]
+    assert not list(tmp_path.glob("LOG*"))
+
+
+def test_nlit_fine_only_applies_to_the_finest_runs(tmp_path, delphi_backend):
+    from unittest.mock import Mock
+
+    params = delphi_backend.config.delphi_params
     assert params["nlit"] == params["nlit_fine"] == 500
     params["nlit"] = 300
     params["nlit_fine"] = 700
-    backend = DelPhiBackend(SimpleNamespace(delphi_params=params, debug=False))
+    logfile = str(tmp_path / "LOG_site")
 
-    molecule = Mock()
-    (tmp_path / "LOG_site").touch()
-    backend.solve_titrating_molecule(
-        molecule, [0, 0, 0], "site", str(tmp_path / "LOG_site")
-    )
-    stages = molecule.runFocusing.call_args.kwargs["params"]
-    assert [stage["nlit"] for stage in stages] == [300, 700]
+    for scales, expected in (((1, 4), [300, 700]), ((0.5, 1, 4), [300, 300, 700])):
+        params.focusing_scales = scales
+        for suffix in ("", "_intermediate", "_focusing"):
+            Path(logfile + suffix).touch()
+        molecule = Mock()
+        delphi_backend.solve_titrating_molecule(molecule, [0, 0, 0], "site", logfile)
+        stages = molecule.runFocusing.call_args.kwargs["params"]
+        assert [stage["nlit"] for stage in stages] == expected
 
     molecule = Mock()
     (tmp_path / "LOG_model").touch()
-    backend.solve_model_compound(
+    delphi_backend.solve_model_compound(
         molecule, [0, 0, 0], "model", str(tmp_path / "LOG_model")
     )
     assert molecule.runDelPhi.call_args.kwargs["nlit"] == 700
+
+
+def test_outer_grid_clipping_is_not_ignored(tmp_path, delphi_backend):
+    from unittest.mock import Mock
+
+    delphi_backend.config.delphi_params.focusing_scales = (0.5, 1, 4)
+    logfile = tmp_path / "LOG_site"
+    logfile.write_text("WARNING: part of system outside the box!")
+    with pytest.raises(Exception, match="part of system outside the box"):
+        delphi_backend.solve_titrating_molecule(Mock(), [0, 0, 0], "site", str(logfile))
+
+
+@pytest.mark.parametrize(
+    "option, value",
+    [("pbc_dim", 2), ("truncated_grid", True), ("adaptive_focusing", False)],
+)
+def test_fixed_grids(delphi_backend, option, value):
+    params = delphi_backend.config.delphi_params
+    params[option] = value
+    molecule = SimpleNamespace(igrid=81)
+    delphi_backend.adapt_grid(molecule, [[0, 0, 0]])
+    assert params.focusing_scales is None
+    assert molecule.igrid == params["gsize"] == 81
+
+
+def test_grid_fill_and_limit(delphi_backend):
+    params = delphi_backend.config.delphi_params
+    molecule = SimpleNamespace(igrid=81, p_atpos=[[0, 0, 80]], p_rad3=[0])
+    params["grid_fill"] = 0.8
+    params["scaleP"] = 0.5
+    delphi_backend.adapt_grid(molecule, [[0, 0, 0]])
+    assert molecule.igrid == params["gsize"] == 81
+    assert params.focusing_scales == pytest.approx((0.4, 0.5, 4))
+    params["grid_fill"] = 0.1
+    with pytest.raises(ValueError, match="gsize >= 161"):
+        delphi_backend.adapt_grid(molecule, [[0, 0, 0]])
+    molecule.igrid = 161
+    delphi_backend.adapt_grid(molecule, [[0, 0, 0]])
+    assert params.focusing_scales == pytest.approx((0.1, 0.5, 4))
 
 
 def test_ngpb_lite_rejects_periodic_boundaries():
@@ -639,7 +731,7 @@ class TestAPI(object):
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
             "temp": 310,
-            "grid_fill": 0.8,  # FUTURE VERSION
+            "grid_fill": 0.8,
             "ncpus": ncpus,
             "mc_convergence": "disabled",
             "pH": "-5,15",
@@ -708,7 +800,7 @@ class TestAPI(object):
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
             "temp": 310,
-            "grid_fill": 0.8,  # FUTURE VERSION
+            "grid_fill": 0.8,
             "ncpus": ncpus,
             "mc_convergence": "disabled",
             "pH": "-5,15",
@@ -740,7 +832,7 @@ class TestAPI(object):
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
             "temp": 310,
-            "grid_fill": 0.8,  # FUTURE VERSION
+            "grid_fill": 0.8,
             "ncpus": ncpus,
             "mc_convergence": "disabled",
             "pH": "0,15",
@@ -775,7 +867,7 @@ class TestAPI(object):
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
             "temp": 310,
-            "grid_fill": 0.8,  # FUTURE VERSION
+            "grid_fill": 0.8,
             "ncpus": ncpus,
             "mc_convergence": "disabled",
             "pH": "0,15",
@@ -799,37 +891,37 @@ class TestAPI(object):
     def test_api_antibody(self):
         results = [
             ("NTR", 5001, 4, (0.89484, 0.89484), 3, 0.89484),
-            ("GLU", 6, 5, (0.99884, 0.99884), 4, 0.00116),
-            ("SER", 7, 3, (1.0, 0.461085), 1, 1.0),
-            ("SER", 17, 3, (1.0, 0.340395), 0, 1.0),
-            ("SER", 21, 3, (1.0, 0.462395), 1, 1.0),
-            ("CYS", 22, 2, (0.996675, 0.3576), 1, 0.996675),
-            ("SER", 25, 2, (1.0, 0.458615), 2, 1.0),
-            ("LYS", 218, 4, (0.99983, 0.99983), 3, 0.99983),
-            ("SER", 219, 1, (1.0, 0.448805), 0, 1.0),
-            ("CTR", 5220, 5, (0.9999, 0.9999), 4, 0.0001),
-            ("CYS", 220, 3, (0.998925, 0.373515), 2, 0.998925),
-            ("NTR", 5001, 4, (0.89471, 0.89471), 3, 0.89471),
-            ("THR", 5, 3, (1.0, 0.503795), 1, 1.0),
-            ("SER", 7, 1, (1.0, 0.44116), 1, 1.0),
-            ("SER", 9, 3, (1.0, 0.41737), 2, 1.0),
-            ("SER", 12, 3, (1.0, 0.364675), 2, 1.0),
-            ("SER", 14, 2, (1.0, 0.377045), 2, 1.0),
-            ("ASP", 17, 5, (0.999725, 0.999725), 4, 0.000275),
-            ("THR", 20, 3, (1.0, 0.403795), 1, 1.0),
-            ("THR", 22, 3, (1.0, 0.36115), 0, 1.0),
-            ("CYS", 23, 2, (0.99193, 0.358415), 0, 0.99193),
-            ("GLU", 214, 5, (0.99811, 0.99811), 4, 0.00189),
-            ("CTR", 5215, 5, (0.99987, 0.99987), 4, 0.00013),
-            ("CYS", 215, 2, (0.99893, 0.375725), 0, 0.99893),
-            ("NTR", 5332, 4, (0.85553, 0.85553), 3, 0.85553),
-            ("HIS", 332, 2, (0.886375, 0.72362), 1, 0.113625),
-            ("THR", 333, 2, (1.0, 0.47312), 2, 1.0),
-            ("CYS", 336, 3, (0.985015, 0.334045), 2, 0.985015),
-            ("GLU", 340, 5, (0.997955, 0.997955), 4, 0.002045),
-            ("CYS", 525, 1, (0.959475, 0.3365), 2, 0.959475),
-            ("CTR", 5527, 5, (1.0, 1.0), 4, 0.0),
-            ("LYS", 527, 4, (0.99985, 0.99985), 3, 0.99985),
+            ("GLU", 6, 5, (0.998755, 0.998755), 4, 0.001245),
+            ("SER", 7, 3, (1.0, 0.45977), 2, 1.0),
+            ("SER", 17, 3, (1.0, 0.340465), 1, 1.0),
+            ("SER", 21, 3, (1.0, 0.460155), 2, 1.0),
+            ("CYS", 22, 2, (0.9967, 0.35786), 0, 0.9967),
+            ("SER", 25, 2, (1.0, 0.459765), 1, 1.0),
+            ("LYS", 218, 4, (0.999955, 0.999955), 3, 0.999955),
+            ("SER", 219, 1, (1.0, 0.44847), 1, 1.0),
+            ("CTR", 5220, 5, (0.99986, 0.99986), 4, 0.00014),
+            ("CYS", 220, 3, (0.99885, 0.37077), 2, 0.99885),
+            ("NTR", 5001, 4, (0.89283, 0.89283), 3, 0.89283),
+            ("THR", 5, 3, (1.0, 0.5011), 2, 1.0),
+            ("SER", 7, 1, (1.0, 0.43981), 0, 1.0),
+            ("SER", 9, 3, (1.0, 0.416365), 2, 1.0),
+            ("SER", 12, 3, (1.0, 0.362985), 2, 1.0),
+            ("SER", 14, 2, (1.0, 0.37886), 2, 1.0),
+            ("ASP", 17, 5, (0.99971, 0.99971), 4, 0.00029),
+            ("THR", 20, 3, (1.0, 0.400005), 1, 1.0),
+            ("THR", 22, 3, (1.0, 0.35929), 0, 1.0),
+            ("CYS", 23, 2, (0.991315, 0.35865), 1, 0.991315),
+            ("GLU", 214, 5, (0.9982, 0.9982), 4, 0.0018),
+            ("CTR", 5215, 5, (0.999845, 0.999845), 4, 0.000155),
+            ("CYS", 215, 2, (0.998865, 0.37661), 0, 0.998865),
+            ("NTR", 5332, 4, (0.855265, 0.855265), 3, 0.855265),
+            ("HIS", 332, 2, (0.884845, 0.720805), 0, 0.115155),
+            ("THR", 333, 2, (1.0, 0.474225), 1, 1.0),
+            ("CYS", 336, 3, (0.98516, 0.333275), 1, 0.98516),
+            ("GLU", 340, 5, (0.998305, 0.998305), 4, 0.001695),
+            ("CYS", 525, 1, (0.958745, 0.33892), 0, 0.958745),
+            ("CTR", 5527, 5, (0.999955, 0.999955), 4, 4.5e-05),
+            ("LYS", 527, 4, (0.99988, 0.99988), 3, 0.99988),
         ]
         params = {
             "structure": str(FIXTURES / "proteins/Ab269/Ab269-RBD.pdb"),

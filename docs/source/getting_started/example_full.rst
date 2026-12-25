@@ -41,12 +41,14 @@ Complete Parameters File Template
    
    
    # Poisson-Boltzmann
-   gsize = 81           # number of grid nodes
+   adaptive_focusing = True  # adapt the outer grid for non-periodic DelPhi focusing
+   grid_fill = 0.9      # maximum fraction of the outer grid used
+   gsize = 81           # number of grid nodes per side
    scaleP = 1           # inverse grid size of big grid
    scaleM = 4           # inverse grid size of small grid
-   bndcon = 3           # DelPhi type of boundary condition for the big grid. 3 for Coulombic
+   bndcon = 3           # DelPhi focusing with a Coulombic outer boundary
    convergence = 1e-4   # PB convergence criterion
-   nlit = 500           # Number of linear iterations in the coarse focusing stage
+   nlit = 500           # Number of linear iterations in the coarser focusing stages
    nlit_fine = 500      # Number of linear iterations in the finest runs
    nonit = 0            # Number of non-linear iterations
    relfac = 0.75        # DelPhi spectral radius

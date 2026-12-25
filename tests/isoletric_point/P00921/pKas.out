@@ -1,9 +1,9 @@
     2 NTR None                 A  
-    3 HIS 6.910512245190242    A  
+    3 HIS 6.9173016803438845   A  
     4 HIS None                 A  
     7 TYR None                 A  
     9 LYS None                 A  
-   10 HIS 6.238084904100529    A  
+   10 HIS 6.232421702690781    A  
    14 GLU None                 A  
    15 HIS None                 A  
    17 HIS None                 A  
@@ -68,4 +68,4 @@
   260 CTR None                 A  
   260 LYS None                 A  
 
-Predicted Isoelectric Point: 6.438313391663425
+Predicted Isoelectric Point: 6.434867616766869

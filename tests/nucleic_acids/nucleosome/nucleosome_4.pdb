@@ -9,29 +9,29 @@ REMARK     LYS  23        1.00         1.00         1.00
 REMARK     LYS  27        1.00         1.00         1.00
 REMARK     LYS  36        1.00         1.00         1.00
 REMARK     LYS  37        1.00         1.00         1.00
-REMARK     HIS  39        0.99         0.99         0.99
-REMARK     TYR  41        1.00         1.00         0.51
-REMARK     GLU  50        0.04         0.96         0.96
-REMARK     TYR  54        1.00         1.00         0.51
+REMARK     HIS  39        0.86         0.86         0.86
+REMARK     TYR  41        1.00         1.00         0.52
+REMARK     GLU  50        0.00         1.00         1.00
+REMARK     TYR  54        1.00         1.00         0.56
 REMARK     LYS  56        1.00         1.00         1.00
-REMARK     GLU  59        0.03         0.97         0.97
+REMARK     GLU  59        0.00         1.00         1.00
 REMARK     LYS  64        1.00         1.00         1.00
-REMARK     GLU  73        0.28         0.72         0.72
-REMARK     ASP  77        0.78         0.78         0.40
+REMARK     GLU  73        0.09         0.91         0.91
+REMARK     ASP  77        0.52         0.52         0.27
 REMARK     LYS  79        1.00         1.00         1.00
-REMARK     ASP  81        0.02         0.98         0.98
-REMARK     GLU  94        0.89         0.89         0.45
-REMARK     GLU  97        0.01         0.99         0.99
-REMARK     TYR  99        1.00         1.00         0.96
-REMARK     GLU  105       0.82         0.82         0.41
-REMARK     ASP  106       0.18         0.82         0.82
-REMARK     CYS  110       1.00         1.00         0.36
+REMARK     ASP  81        0.00         1.00         1.00
+REMARK     GLU  94        0.59         0.59         0.32
+REMARK     GLU  97        0.00         1.00         1.00
+REMARK     TYR  99        1.00         1.00         0.97
+REMARK     GLU  105       0.66         0.66         0.32
+REMARK     ASP  106       0.08         0.92         0.92
+REMARK     CYS  110       1.00         1.00         0.37
 REMARK     HIS  113       1.00         1.00         1.00
 REMARK     LYS  115       1.00         1.00         1.00
 REMARK     LYS  122       1.00         1.00         1.00
 REMARK     ASP  123       0.00         1.00         1.00
-REMARK     GLU  133       0.01         0.99         0.99
-REMARK     CTR  135       0.23         0.77         0.77
+REMARK     GLU  133       0.00         1.00         1.00
+REMARK     CTR  135       0.09         0.91         0.91
 ATOM      1 N    ALA A   1     105.658 133.136 -29.416
 ATOM      2 HB3  ALA A   1     105.737 135.427 -30.429
 ATOM      3 HB2  ALA A   1     106.441 134.677 -31.696
@@ -679,7 +679,7 @@ ATOM    723 HD1  TYR A  41      78.455 117.626  -2.229
 ATOM    724 HD2  TYR A  41      76.388 119.207  -5.436
 ATOM    725 HE1  TYR A  41      80.031 116.644  -3.728
 ATOM    726 HE2  TYR A  41      77.959 118.235  -6.937
-ATOM    727 HH   TYR A  41      79.803 115.862  -6.488
+ATOM    727 HH   TYR A  41      80.669 117.531  -6.627
 ATOM    728 N    ARG A  42      74.146 121.649  -2.882
 ATOM    734 HD3  ARG A  42      71.506 125.450  -3.865
 ATOM    735 HD2  ARG A  42      72.959 125.906  -4.454
@@ -910,7 +910,7 @@ ATOM    991 HD1  TYR A  54      70.863 105.869   1.406
 ATOM    992 HD2  TYR A  54      72.239 101.969   1.477
 ATOM    993 HE1  TYR A  54      72.762 106.559   2.678
 ATOM    994 HE2  TYR A  54      74.138 102.655   2.739
-ATOM    995 HH   TYR A  54      74.826 106.033   3.486
+ATOM    995 HH   TYR A  54      75.189 104.222   3.873
 ATOM    996 N    GLN A  55      68.997 102.550  -2.573
 ATOM    999 HG3  GLN A  55      66.729 104.352  -2.771
 ATOM   1000 HG2  GLN A  55      65.813 103.057  -2.380
@@ -1758,10 +1758,10 @@ ATOM   1949 O    GLH A 105      56.001 106.248   1.289
 ATOM   1950 CB   GLH A 105      57.712 103.402   0.889
 ATOM   1951 CG   GLH A 105      59.075 102.813   0.456
 ATOM   1952 CD   GLH A 105      58.932 101.410  -0.137
-ATOM   1953 OE1  GLH A 105      57.786 101.025  -0.439
-ATOM   1954 OE2  GLH A 105      59.945 100.692  -0.307
+ATOM   1953 OE2  GLH A 105      57.786 101.025  -0.439
+ATOM   1954 OE1  GLH A 105      59.945 100.692  -0.307
 ATOM   1955 H    GLH A 105      58.566 103.471   3.387
-ATOM   1956 HE2  GLH A 105      59.670  99.816  -0.703
+ATOM   1956 HE2  GLH A 105      57.833 100.100  -0.815
 ATOM   1957 N    ASP A 106      55.579 104.592   2.757
 ATOM   1958 HB3  ASP A 106      52.651 104.507   4.346
 ATOM   1959 HB2  ASP A 106      54.101 103.903   4.791

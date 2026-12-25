@@ -19,6 +19,13 @@ class PBBackend:
         """Reads the atoms of in_pdb and assigns their charges and radii."""
         raise NotImplementedError
 
+    def adapt_grid(self, molecule, site_centers):
+        """Adapts the solver settings to the molecule and all site centers.
+
+        It runs once in the main process, before the molecule is shared with
+        the workers. Settings that the workers need are stored in the Config.
+        """
+
     def solve_titrating_molecule(self, molecule, acent, filename, logfile):
         """Solves the whole molecule where only the titrating site is charged.
 

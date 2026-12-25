@@ -625,9 +625,13 @@ class DelPhiConfig(ParametersDict):
             "input_type",
             "input_special_conditions",
             "lookup_atoms",
+            "focusing_scales",
         ]
 
         self.perfil = 0.9
+        self.adaptive_focusing = True
+        # Grid scales of the focusing stages, set once the sites are known
+        self.focusing_scales = None
         self.gsize = 81
         self.scaleP = 1
         self.scaleM = 4
@@ -667,6 +671,7 @@ class DelPhiConfig(ParametersDict):
 
         self.input_type = {
             "perfil": float,
+            "adaptive_focusing": bool,
             "gsize": int,
             "scaleP": float,
             "scaleM": float,
@@ -746,6 +751,16 @@ class DelPhiConfig(ParametersDict):
                 'pb_solver "ngpb_lite" only solves the linearized '
                 "Poisson-Boltzmann equation (nonit must be 0)."
             )
+
+    @property
+    def use_adaptive_focusing(self):
+        return (
+            self.adaptive_focusing
+            and self.pb_solver == "delphi4py"
+            and self.pbc_dim == 0
+            and self.bndcon == 3
+            and not self.truncated_grid
+        )
 
     def redefineScale(self, box):
         scaleP = (self["gsize"] - 1) / box[0]
