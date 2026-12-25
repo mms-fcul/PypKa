@@ -55,7 +55,7 @@ def printTimeLeft(time1, time2, message):
     stdout.flush()
 
 
-def startPoolProcesses(
+def startPoolProcesses(  # noqa: C901
     targetFunction,
     iterable_job_arguments_list,
     ncpus,

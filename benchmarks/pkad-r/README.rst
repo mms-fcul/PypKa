@@ -33,10 +33,10 @@ Python 3.9 and 3.12). Both commands finish silently if the scores match:
    python3 benchmarks/pkad-r/shift_metrics.py | cmp - benchmarks/pkad-r/shift_metrics.csv
 
 **Recalculating** replaces only the ``pypka_dev`` column in a new output
-directory. Use the checkout's Pixi environment with DelPhi licensed and
-``gawk`` and ``python2.7`` on ``PATH`` for preprocessing. The bundled
-PDB2PQR in pdbmender 0.6.1 invokes ``python2.7`` even when PypKa runs
-under Python 3. No other predictors are needed.
+directory. Use the checkout's Pixi environment with DelPhi licensed.
+For preprocessing, pdbmender 0.6.1 needs ``/usr/bin/gawk`` and invokes
+``python2.7`` from ``PATH`` for PDB2PQR even when PypKa runs under
+Python 3. No other predictors are needed.
 
 .. code-block:: bash
 

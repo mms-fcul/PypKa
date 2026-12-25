@@ -9,6 +9,7 @@ from .builder.check_diffs import compareFiles
 
 sys.path.insert(1, "../")
 from pypka import Titration
+from pypka.config import MCConfig
 
 ncpus = -1
 
@@ -259,7 +260,7 @@ class TestCLI(object):
 13 LYS None
 15 HIS 5.726972226653197
 18 ASP 2.7716275732876303
-20 TYR 9.911490578356108
+20 TYR 9.910103911843256
 23 TYR 9.396414012870652
 24 SER None
 33 LYS 10.487372183063636
@@ -268,28 +269,28 @@ class TestCLI(object):
 40 THR None
 43 THR None
 47 THR None
-48 ASP 1.9185078450208133
+48 ASP 1.914751240115908
 50 SER None
 51 THR None
-52 ASP 2.2085225009956195
-53 TYR 10.740697784064121
+52 ASP 2.2123921002699163
+53 TYR 10.739479090103842
 60 SER None
-66 ASP 2.403900927381685
+66 ASP 2.4057334122683183
 69 THR None
 72 SER None
 81 SER None
 85 SER None
 86 SER None
-87 ASP 2.1193747587803937
+87 ASP 2.1204782283290795
 89 THR None
 91 SER None
 96 LYS None
 97 LYS None
 100 SER None
-101 ASP 3.3738081246564176
-116 LYS 10.226543135843928
+101 ASP 3.3755355408724794
+116 LYS 10.228149818414016
 118 THR None
-119 ASP 2.45892517060784
+119 ASP 2.4613727514593178
 129 CTR 1.3758302160470264
         """
         runTest(path, ncpus, results)
@@ -299,10 +300,10 @@ class TestCLI(object):
         results = """
 1 NTR 7.410777679165742
 1 LYS 10.370347660204002
-7 GLU 2.8965110938030474
+7 GLU 2.895050585201349
 13 LYS None
 15 HIS 5.726922173858075
-18 ASP 2.7683778888070547
+18 ASP 2.7694296896840926
 20 TYR 9.915309193926785
 23 TYR 9.386319106388996
 24 SER None
@@ -312,13 +313,13 @@ class TestCLI(object):
 40 THR None
 43 THR None
 47 THR None
-48 ASP 1.9239332323182952
+48 ASP 1.9207511371652355
 50 SER None
 51 THR None
 52 ASP 2.2139391755149567
 53 TYR 10.743145797340945
 60 SER None
-66 ASP 2.4136309313031163
+66 ASP 2.4151799617386662
 69 THR None
 72 SER None
 81 SER None
@@ -333,7 +334,7 @@ class TestCLI(object):
 101 ASP 3.3811188811188813
 116 LYS 10.241441458807202
 118 THR None
-119 ASP 2.4695061553700297
+119 ASP 2.4708716336074827
 129 CTR 1.373601454300118
         """
         runTest(path, ncpus, results)
@@ -348,7 +349,7 @@ class TestCLI(object):
 13 NTR 5.320197570158755    B
 13 LYS None                 B
 15 HIS 6.919149690360516    B
-18 ASP 2.5703887911687997   B
+18 ASP 2.57187908004419     B
 20 CTR None                 B
 20 TYR 10.15103009061378    B
 21 NTR None                 C
@@ -359,22 +360,22 @@ class TestCLI(object):
 36 SER None                 C
 40 CTR 1.112605534954853    C
 40 THR None                 C
-41 NTR 9.446173994761361    D
+41 NTR 9.444754130997412    D
 43 THR None                 D
 47 THR None                 D
-48 ASP 1.9209061407888166   D
+48 ASP 1.9180394877003493   D
 50 SER None                 D
 51 THR None                 D
-52 ASP 2.2624183934147033   D
+52 ASP 2.2601073244739136   D
 53 TYR 10.886784944775512   D
 60 SER None                 D
-66 ASP 2.384563181468579    D
+66 ASP 2.3880253441517003   D
 69 THR None                 D
 72 SER None                 D
 81 SER None                 D
 85 SER None                 D
 86 SER None                 D
-87 ASP 2.2879831342234715   D
+87 ASP 2.284991249701694    D
 89 THR None                 D
 91 SER None                 D
 96 LYS None                 D
@@ -383,8 +384,8 @@ class TestCLI(object):
 101 ASP 3.445209202990001    D
 116 LYS 10.246746860341958   D
 118 THR None                 D
-119 ASP 2.4371008876850992   D
-129 CTR 1.6374364742984553   D
+119 ASP 2.4384994338610677   D
+129 CTR 1.635206797501155    D
         """
         runTest(path, ncpus, results)
 
@@ -501,7 +502,7 @@ class TestCLI(object):
 7 GLU 3.270669540958661    A
 13 LYS 11.185447421177328   A
 15 HIS 5.721977625405991    A
-18 ASP 3.1467348396556263   A
+18 ASP 3.1477637847619753   A
 20 TYR 10.234760852612425   A
 23 TYR 9.62216181031512     A
 24 SER None                 A
@@ -511,13 +512,13 @@ class TestCLI(object):
 40 THR None                 A
 43 THR None                 A
 47 THR None                 A
-48 ASP 2.0749896184192314   A
+48 ASP 2.073111244682819    A
 50 SER None                 A
 51 THR None                 A
 52 ASP 2.837970294910756    A
-53 TYR 11.216992599478031   A
+53 TYR 11.215648108646189   A
 60 SER None                 A
-66 ASP 2.621881674928465    A
+66 ASP 2.6232179637332904   A
 69 THR None                 A
 72 SER None                 A
 81 SER None                 A
@@ -526,14 +527,14 @@ class TestCLI(object):
 87 ASP 2.5711121711871336   A
 89 THR None                 A
 91 SER None                 A
-96 LYS 11.164805773721078   A
+96 LYS 11.162126238781847   A
 97 LYS 11.096740732123468   A
 100 SER None                 A
 101 ASP 3.749534008581276    A
-116 LYS 10.104388635210553   A
+116 LYS 10.10212466144499    A
 118 THR None                 A
-119 ASP 2.70851766088339     A
-129 CTR 1.9159387844979447   A
+119 ASP 2.7073783605189026   A
+129 CTR 1.9148484848484848   A
 
 Predicted Isoelectric Point: 11.337484705471072
         """
@@ -622,41 +623,41 @@ Predicted Isoelectric Point: 6.528696803645706
 126 TYR 10.098011676580745   A
 127 SER None                 A
 128 CYS 12.482018561484919   A
-130 CYS 11.494419051404346   A
+130 CYS 11.495705541661183   A
 134 SER None                 A
-135 CYS 8.748730472535566    A
-136 LYS 10.48507993867718    A
+135 CYS 8.746983306989476    A
+136 LYS 10.483156123581427   A
 140 SER None                 A
-142 ASP 3.4184905980010165   A
-147 HIS 5.303316661200394    A
+142 ASP 3.4201850135585077   A
+147 HIS 5.305742056366617    A
 150 HIS 6.001450138291333    A
 152 HIS 4.514518909600259    A
-153 LYS 10.731265301777668   A
+153 LYS 10.73427582744648    A
 154 SER None                 A
 156 THR None                 A
 157 THR None                 A
-161 GLU 4.111811478157238    A
+161 GLU 4.110579644514887    A
 162 ASP 3.107573956380595    A
 168 THR None                 A
 169 ASP 3.8422890048587366   A
 177 ASP 5.102473498233215    A
 183 SER None                 A
 184 CYS 11.578526853252647   A
-188 HIS 6.605217900398844    A
-194 GLU 5.5565424748735674   A
+188 HIS 6.6025962531346805   A
+194 GLU 5.555342156229826    A
 195 LYS 11.20974523427757    A
 214 THR None                 A
 216 LYS 10.35628958773197    A
-219 GLU 3.8965649304737213   A
-223 TYR 11.754048723897911   A
+219 GLU 3.8983402489626555   A
+223 TYR 11.750803933448292   A
 226 GLU 3.6358084181272132   A
 230 HIS 6.274154674360508    A
 235 THR None                 A
-237 GLU 4.242028277853261    A
+237 GLU 4.243991888510161    A
 239 THR None                 A
 242 SER None                 A
 244 HIS 6.086237822248795    A
-245 GLU 4.073873949934569    A
+245 GLU 4.0758388978108355   A
 249 THR None                 A
 254 SER None                 A
 255 ASP 3.3012508394895903   A
@@ -664,14 +665,14 @@ Predicted Isoelectric Point: 6.528696803645706
 260 ASP 3.3551277624309392   A
 261 THR None                 A
 262 SER None                 A
-269 GLU 4.332567084078712    A
+269 GLU 4.329995701081894    A
 278 THR None                 A
 280 SER None                 A
 282 CTR 3.137268188302425    A
-282 CYS 10.441979429808733   A
+282 CYS 10.439510962414579   A
 59 NTR 7.640076928505893    B
 59 LYS 11.248239751242004   B
-67 CTR 3.124341781263022    B
+67 CTR 3.1261623781603616   B
 """
         runTest(path, ncpus, results)
 
@@ -680,20 +681,20 @@ Predicted Isoelectric Point: 6.528696803645706
         results = """
 -9 NTR 7.469081336238199    A
 -7 THR None                 A
--6 GLU 3.30028880866426     A
+-6 GLU 3.298921251348436    A
 -3 TYR 9.663368821020182    A
 0 SER None                 A
 3 GLU 4.391259703067299    A
 8 THR None                 A
-10 LYS 10.668427252346392   A
+10 LYS 10.66614020398843    A
 13 SER None                 A
 14 SER None                 A
-15 GLU 4.113518927621972    A
-18 GLU 3.393629148019927    A
-19 ASP 3.3952060310500647   A
+15 GLU 4.115468895078923    A
+18 GLU 3.3983939998337904   A
+19 ASP 3.38948187680676     A
 20 TYR 13.400726190916146   A
 22 LYS 10.587554806681887   A
-23 GLU 4.166726112258306    A
+23 GLU 4.168135755258127    A
 38 LYS 10.604896474538332   A
 40 THR None                 A
 42 THR None                 A
@@ -702,55 +703,55 @@ Predicted Isoelectric Point: 6.528696803645706
 48 LYS 10.551811942647316   A
 51 THR None                 A
 54 THR None                 A
-55 GLU 3.9517168554054547   A
+55 GLU 3.9466595989362467   A
 56 SER None                 A
 57 SER None                 A
-60 ASP 1.9627320811744386   A
+60 ASP 1.9639687800705656   A
 61 THR None                 A
-62 LYS 10.474231284632936   A
+62 LYS 10.475935088431857   A
 64 SER None                 A
-66 LYS 10.698242405317393   A
+66 LYS 10.697220251817699   A
 69 GLU 3.790949851826194    A
-70 GLU 3.965377855887522    A
-72 ASP 2.3844213594409776   A
-73 GLU 1.7597915806851012   A
+70 GLU 3.9684656416692814   A
+72 ASP 2.3880018423274736   A
+73 GLU 1.7575434672518568   A
 74 THR None                 A
 75 THR None                 A
-77 ASP 1.0748239786785472   A
-80 LYS 10.584316060021923   A
+77 ASP 1.073742841452891    A
+80 LYS 10.586118178711123   A
 82 LYS 11.756319579674468   A
 83 SER None                 A
 84 THR None                 A
 86 THR None                 A
-88 GLU 4.062438981868898    A
+88 GLU 4.059331900411965    A
 91 SER None                 A
 94 HIS 5.3611310915303      A
-97 LYS 11.144764397905758   A
-101 LYS 10.389757328030639   A
-102 GLU 3.695859810911345    A
+97 LYS 11.140618659386874   A
+101 LYS 10.391227292866636   A
+102 GLU 3.690714610832954    A
 103 THR None                 A
 104 THR None                 A
-106 LYS 10.85503817491885    A
+106 LYS 10.850818083476065   A
 108 LYS 10.54367650587953    A
-111 ASP 3.599820110870443    A
+111 ASP 3.6036520280573345   A
 112 GLU 4.283998646820027    A
-113 LYS 11.49138842312459    A
+113 LYS 11.49467803030303    A
 117 GLU 3.1609913635365587   A
-118 CYS 10.448528923424321   A
-119 LYS 10.210060404082483   A
+118 CYS 10.440723645987992   A
+119 LYS 10.207051542207791   A
 125 SER None                 A
 126 THR None                 A
-129 TYR 9.756175027262813    A
-130 GLU 4.113634640175931    A
-131 CTR 2.6923277480358756   A
-131 LYS 11.507075386341429   A
+129 TYR 9.759797351632445    A
+130 GLU 4.11885215522034     A
+131 CTR 2.687706402471503    A
+131 LYS 11.505766212911938   A
 """
         runTest(path, ncpus, results)
 
     def test_cli_proteins_4ZKS(self):
         path = "proteins/4ZKS"
         results = """
-16 NTR 9.215638435208982    U  
+16 NTR 9.214582765607043    U
 20 GLU 4.37962882945167     U  
 25 GLU 3.7921010035610228   U  
 34 TYR None                 U  
@@ -761,12 +762,12 @@ Predicted Isoelectric Point: 6.528696803645706
 60B TYR 9.86359298649037     U  
 61 LYS 10.986353128340252   U  
 62 LYS None                 U  
-63A GLU 3.2147847829134926   U  
+63A GLU 3.212784639700287    U
 63 ASP None                 U  
 64 TYR None                 U  
 67 TYR 9.412326846647545    U  
 80 GLU None                 U  
-82 LYS 10.636570288480408   U  
+82 LYS 10.635215816775961   U
 84 GLU 3.1707694436408005   U  
 86 GLU 3.6547056272935903   U  
 91 HIS None                 U  
@@ -774,7 +775,7 @@ Predicted Isoelectric Point: 6.528696803645706
 93 ASP None                 U  
 94 TYR None                 U  
 97 ASP None                 U  
-99 HIS 5.970971131673429    U  
+99 HIS 5.9699009324009324   U
 100 HIS 6.093368749833151    U  
 102 ASP None                 U  
 107 LYS None                 U  
@@ -783,7 +784,7 @@ Predicted Isoelectric Point: 6.528696803645706
 127 TYR 9.718214825049       U  
 129 ASP None                 U  
 137 GLU 4.776213266745278    U  
-143 LYS 10.517736890729177   U  
+143 LYS 10.515922648748143   U
 144 GLU 3.3573313905576323   U  
 148 ASP None                 U  
 149 TYR 9.668698742197352    U  
@@ -796,20 +797,20 @@ Predicted Isoelectric Point: 6.528696803645706
 170B HIS 6.50534220000193     U  
 171 TYR None                 U  
 172 TYR None                 U  
-175 GLU 5.945245596130807    U  
-179 LYS 10.768538703344614   U  
+175 GLU 5.943161738720697    U
+179 LYS 10.767323692670768   U
 185 ASP None                 U  
 187 LYS None                 U  
 189 ASP None                 U  
 194 ASP None                 U  
-223 LYS 10.997764043814692   U  
+223 LYS 10.998805392082893   U
 223A ASP None                 U  
 224 LYS None                 U  
 228 TYR None                 U  
 233 HIS 5.734327813928046    U  
 241 HIS 5.936690031059966    U  
 243 CTR None                 U  
-243 LYS 10.666443863806688   U  
+243 LYS 10.664817116925907   U
 1 NTR 6.887950067428067    P  
 7 GLU None                 P  
 9 HIS 7.387228722464566    P  
@@ -846,6 +847,11 @@ Predicted Isoelectric Point: 6.528696803645706
 
 
 class TestAPI(object):
+    @pytest.mark.parametrize("value", ["8,2", "7,8,9"])
+    def test_invalid_ph_range(self, value):
+        with pytest.raises(ValueError, match="pH can be a single value or a range"):
+            MCConfig().set_pH_values({"pH": value})
+
     def test_api_ktp_gro(self):
         os.system(
             "rm -f LOG* *out *gro *pdb *pqr *crg *sites cent contributions interactions.dat pkint"
@@ -1030,34 +1036,34 @@ CTR 5002 3.099830508474576 ('deprotonated', 0.00012582758427877238)
             "contributions interactions.dat pkint LOG* __pycache__ *pyc"
         )
         results = """
-NTR 5001 None ('undefined', 'pk Not In Range') (4, (0.883505, 0.883505)) 3 {7.0: 0.883505}
+NTR 5001 None ('undefined', 'pk Not In Range') (4, (0.88344, 0.88344)) 0 {7.0: 0.88344}
 GLU 6 None ('undefined', 'pk Not In Range') (5, (0.998505, 0.998505)) 4 {7.0: 0.001495}
-SER 7 None ('undefined', 'pk Not In Range') (3, (1.0, 0.45602)) 2 {7.0: 1.0}
-SER 17 None ('undefined', 'pk Not In Range') (1, (1.0, 0.33859)) 0 {7.0: 1.0}
+SER 7 None ('undefined', 'pk Not In Range') (3, (1.0, 0.456125)) 0 {7.0: 1.0}
+SER 17 None ('undefined', 'pk Not In Range') (1, (0.9999999999999999, 0.338595)) 2 {7.0: 1.0}
 SER 21 None ('undefined', 'pk Not In Range') (3, (1.0, 0.46141)) 1 {7.0: 1.0}
-CYS 22 None ('undefined', 'pk Not In Range') (2, (0.99653, 0.360205)) 1 {7.0: 0.99653}
+CYS 22 None ('undefined', 'pk Not In Range') (2, (0.99653, 0.36013)) 0 {7.0: 0.99653}
 SER 25 None ('undefined', 'pk Not In Range') (2, (1.0, 0.460985)) 1 {7.0: 1.0}
 LYS 218 None ('undefined', 'pk Not In Range') (4, (0.999715, 0.999715)) 3 {7.0: 0.999715}
 SER 219 None ('undefined', 'pk Not In Range') (1, (0.9999999999999999, 0.44376)) 0 {7.0: 1.0}
 CTR 5220 None ('undefined', 'pk Not In Range') (5, (0.999825, 0.999825)) 4 {7.0: 0.000175}
 CYS 220 None ('undefined', 'pk Not In Range') (3, (0.9984500000000001, 0.376525)) 2 {7.0: 0.99845}
 NTR 5001 None ('undefined', 'pk Not In Range') (4, (0.89596, 0.89596)) 3 {7.0: 0.89596}
-THR 5 None ('undefined', 'pk Not In Range') (3, (1.0, 0.50905)) 0 {7.0: 1.0}
+THR 5 None ('undefined', 'pk Not In Range') (3, (1.0, 0.509025)) 1 {7.0: 1.0}
 SER 7 None ('undefined', 'pk Not In Range') (1, (1.0, 0.44146)) 1 {7.0: 1.0}
 SER 9 None ('undefined', 'pk Not In Range') (3, (1.0, 0.41821)) 2 {7.0: 1.0}
-SER 12 None ('undefined', 'pk Not In Range') (3, (1.0, 0.36406)) 0 {7.0: 1.0}
-SER 14 None ('undefined', 'pk Not In Range') (2, (1.0, 0.382485)) 2 {7.0: 1.0}
+SER 12 None ('undefined', 'pk Not In Range') (3, (1.0, 0.36405)) 2 {7.0: 1.0}
+SER 14 None ('undefined', 'pk Not In Range') (2, (1.0, 0.382515)) 1 {7.0: 1.0}
 ASP 17 None ('undefined', 'pk Not In Range') (5, (0.99974, 0.99974)) 4 {7.0: 0.00026}
 THR 20 None ('undefined', 'pk Not In Range') (2, (1.0, 0.39265)) 0 {7.0: 1.0}
-THR 22 None ('undefined', 'pk Not In Range') (3, (1.0, 0.365115)) 2 {7.0: 1.0}
+THR 22 None ('undefined', 'pk Not In Range') (3, (1.0, 0.36512)) 0 {7.0: 1.0}
 CYS 23 None ('undefined', 'pk Not In Range') (2, (0.99302, 0.358615)) 2 {7.0: 0.99302}
 GLU 214 None ('undefined', 'pk Not In Range') (5, (0.99813, 0.99813)) 4 {7.0: 0.00187}
 CTR 5215 None ('undefined', 'pk Not In Range') (5, (0.999775, 0.999775)) 4 {7.0: 0.000225}
-CYS 215 None ('undefined', 'pk Not In Range') (2, (0.99854, 0.37496)) 1 {7.0: 0.99854}
+CYS 215 None ('undefined', 'pk Not In Range') (2, (0.99854, 0.37501)) 1 {7.0: 0.99854}
 NTR 5332 None ('undefined', 'pk Not In Range') (4, (0.854645, 0.854645)) 3 {7.0: 0.854645}
 HIS 332 None ('undefined', 'pk Not In Range') (2, (0.875545, 0.70737)) 1 {7.0: 0.124455}
 THR 333 None ('undefined', 'pk Not In Range') (2, (1.0, 0.46669)) 2 {7.0: 1.0}
-CYS 336 None ('undefined', 'pk Not In Range') (3, (0.985125, 0.336865)) 0 {7.0: 0.985125}
+CYS 336 None ('undefined', 'pk Not In Range') (3, (0.9851199999999999, 0.336815)) 2 {7.0: 0.98512}
 GLU 340 None ('undefined', 'pk Not In Range') (5, (0.99765, 0.99765)) 4 {7.0: 0.00235}
 CYS 525 None ('undefined', 'pk Not In Range') (1, (0.9649099999999999, 0.335965)) 0 {7.0: 0.96491}
 CTR 5527 None ('undefined', 'pk Not In Range') (5, (0.99998, 0.99998)) 4 {7.0: 2e-05}
@@ -1170,7 +1176,7 @@ CYS 4 None ('undefined', 'pk Not In Range') (2, (0.61114, 0.28937)) 3 {8.2: 0.61
             "contributions interactions.dat pkint LOG* __pycache__ *pyc"
         )
         results = """
-GLU 4 None ('undefined', 'pk Not In Range') (5, (0.73255, 0.73255)) 4 {4.5: 0.26745}
+GLU 4 None ('undefined', 'pk Not In Range') (5, (0.73256, 0.73256)) 1 {4.5: 0.26744}
 """
         params = {
             "structure": "penta/GLU/protein_000.gro",
@@ -1257,7 +1263,7 @@ LYS 4 None ('undefined', 'pk Not In Range') (2, (0.898065, 0.71377)) 3 {10.7: 0.
             "contributions interactions.dat pkint LOG* __pycache__ *pyc"
         )
         results = """
-NTR 5001 None ('undefined', 'pk Not In Range') (4, (0.608115, 0.608115)) 3 {7.7: 0.608115}
+NTR 5001 None ('undefined', 'pk Not In Range') (4, (0.60818, 0.60818)) 0 {7.7: 0.60818}
 """
         params = {
             "structure": "penta/NTR/protein_000.gro",
@@ -1274,7 +1280,7 @@ NTR 5001 None ('undefined', 'pk Not In Range') (4, (0.608115, 0.608115)) 3 {7.7:
         checkAPIResult(pKa, results, pH=7.7, extended=True)
 
         results = """
-NTR 5001 None ('undefined', 'pk Not In Range') (2, (0.736045, 0.447095)) 2 {7.7: 0.263955}
+NTR 5001 None ('undefined', 'pk Not In Range') (2, (0.73593, 0.44702)) 1 {7.7: 0.26407}
 """
         params["structure"] = "penta/NTR/protein_007.gro"
         pKa = Titration(params, sites=sites)

@@ -1,6 +1,41 @@
 version: 2.1
 
+commands:
+  checkout_https:
+    description: Check out the triggering commit over public HTTPS
+    steps:
+      - run:
+          name: Check out the triggering commit over public HTTPS
+          command: |
+            git init --quiet
+            git fetch --depth=1 --no-tags \
+              "https://github.com/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}.git" \
+              "$CIRCLE_SHA1"
+            git checkout --detach "$CIRCLE_SHA1"
+  install_pixi:
+    description: Install Pixi
+    steps:
+      - run:
+          name: Install Pixi
+          command: |
+            curl -fsSL https://pixi.sh/install.sh | bash
+            echo 'export PATH="$HOME/.pixi/bin:$PATH"' >> "$BASH_ENV"
+
 jobs:
+  lint:
+    docker:
+      - image: cimg/base:stable
+
+    steps:
+      - checkout_https
+      - install_pixi
+      - run:
+          name: run mypy and flake8
+          command: |
+            set -e
+            source "$BASH_ENV"
+            pixi run --locked -e py312 lint
+
   build:
     parameters:
       python_env:
@@ -9,12 +44,18 @@ jobs:
       - image: cimg/base:stable
 
     steps:
-      - checkout
+      - checkout_https
       - run:
-          name: install pixi
+          name: Install native dependencies
           command: |
-            curl -fsSL https://pixi.sh/install.sh | bash
-            echo 'export PATH="$HOME/.pixi/bin:$PATH"' >> "$BASH_ENV"
+            sudo -A apt-get update
+            sudo -A apt-get install -y --no-install-recommends gawk python2.7
+            # The py314 lock uses the delphi4py source distribution, which needs gfortran >= 10.
+            if [ "<< parameters.python_env >>" = "py314" ]; then
+              sudo -A apt-get install -y --no-install-recommends gfortran-10
+              echo 'export FC=gfortran-10' >> "$BASH_ENV"
+            fi
+      - install_pixi
       - run:
           name: run tests on << parameters.python_env >>
           command: |
@@ -25,6 +66,7 @@ jobs:
 workflows:
   test-all-supported-pythons:
     jobs:
+      - lint
       - build:
           matrix:
             parameters:
