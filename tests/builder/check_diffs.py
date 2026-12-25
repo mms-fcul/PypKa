@@ -1,9 +1,6 @@
-import sys
 import os
 
-sys.path.insert(1, "/home/pedror/MMS@FCUL/pdbmender")
-
-from pdbmender.formats import read_pdb_line
+from pypka.clean.formats import read_pdb_line
 
 
 def storeResidues(filename):

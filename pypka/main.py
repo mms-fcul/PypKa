@@ -6,8 +6,8 @@ from itertools import combinations
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 from threading import Lock
-from pdbmender.formats import gro2pdb, get_grobox_size, get_chains_from_file
-from pdbmender.utils import identify_tit_sites
+from pypka.clean.formats import gro2pdb, get_chains_from_file
+from pypka.clean.sites import identify_tit_sites
 
 from pypka.clean.checksites import (
     check_sites_integrity,
@@ -16,28 +16,28 @@ from pypka.clean.checksites import (
 )
 from pypka.clean.cleaning import cleanPDB, inputPDBCheck
 from pypka.clean.pdb_out import write_output_structure
+from pypka.clean.prepare import normalize_structure
 from pypka.concurrency import create_solver, run_pb, run_interactions
 from pypka.config import Config, validate_fixed_sites
 from pypka.constants import (
     KBOLTZ,
     TITRABLETAUTOMERS,
     TERMINAL_OFFSET,
-    INSERTIONCODE_OFFSET,
 )
 from pypka.molecule import Molecule
 from pypka.manifest import snapshot_inputs
+from pypka.site_id import SiteID
 from pypka.mc.energies import load_energies
 from pypka.mc.run_mc import MonteCarlo
-from pdbmender.utils import correct_insertion_codes
 
-# PDBmender still requires a process-wide working directory.
+# The calculation workspace changes the process-wide working directory.
 _calculation_lock = Lock()
 logger = logging.getLogger(__name__)
 
 
 @contextmanager
 def _workspace(params, debug):
-    # PDBmender and DelPhi also create files relative to the process directory.
+    # DelPhi creates files relative to the process directory.
     inputs = ("f_in", "f_crg", "f_siz", "load_mc_energies")
     outputs = (
         "f_out",
@@ -183,6 +183,7 @@ class Titration:
                 molecule.deleteAllSites()
             check_sites_integrity(self.config, fname, self.molecules, chains_res)
 
+        requested = deepcopy(sites)
         if fixed_sites:
             for chain, fixed_sites_info in fixed_sites.items():
                 if chain not in sites:
@@ -191,19 +192,22 @@ class Titration:
                     sites[chain].append(sitenumb)
 
         f_in = "input.pdb"
+        if self.config.pypka_params.f_in_extension in ("cif", "mmcif"):
+            from pypka.clean.mmcif import convert_mmcif
+
+            convert_mmcif(self.config.pypka_params.f_in, "converted.pdb")
+            self.config.pypka_params.redefine_f_in("converted.pdb")
         if self.config.pypka_params["f_in_extension"] == "gro":
             groname = self.config.pypka_params["f_in"]
-            gro2pdb(groname, f_in)
-            box = get_grobox_size(groname)
+            box = gro2pdb(groname, "converted.pdb")
             self.config.pypka_params.setBox(box)
-            self.config.pypka_params.redefine_f_in(f_in)
+            self.config.pypka_params.redefine_f_in("converted.pdb")
 
-        renumbered = correct_insertion_codes(
-            self.config.pypka_params["f_in"],
-            f_in,
-            insertion_offset=INSERTIONCODE_OFFSET,
-            replace_empty_chain=False,
+        self.preprocessing_report = {"requested": requested, "repaired_atoms": []}
+        renumbered = normalize_structure(
+            self.config.pypka_params.f_in, f_in, self.preprocessing_report
         )
+        self.preprocessing_report["insertions"] = renumbered
 
         if self.config.pypka_params["f_in_extension"] != "pdb":
             f_format = self.config.pypka_params["f_in_extension"]
@@ -231,12 +235,19 @@ class Titration:
             )
             self.assign_residues_to_molecule(chains_res)
 
+        candidates = {SiteID.from_site(site) for site in self}
         if self.config.pypka_params["clean_pdb"]:
             # Creates a .pdb input for DelPhi
             # where residues are in their standard state
             f_out = "TMP.pdb"
             chains_res = cleanPDB(
-                self.config, f_in, f_out, self.molecules, chains_res, automatic_sites
+                self.config,
+                f_in,
+                f_out,
+                self.molecules,
+                chains_res,
+                automatic_sites,
+                report=self.preprocessing_report,
             )
             if not self.config.debug and os.path.isfile(f_in):
                 os.remove(f_in)
@@ -252,6 +263,35 @@ class Titration:
         if fixed_sites:
             fix_fixed_sites(self.molecules, fixed_sites, f_out)
 
+        accepted = [SiteID.from_site(site) for site in self]
+        bridges = {
+            SiteID(m.chain, *m.icodes.get(number, (number, "")))
+            for m in self.molecules.values()
+            for number in m.getCYS_bridges()
+        }
+        excluded = []
+        for site in sorted(candidates.difference(accepted), key=str):
+            if site in bridges:
+                reason = "disulfide"
+            elif site.to_internal(renumbered.get(site.chain)) in fixed_sites.get(
+                site.chain, {}
+            ):
+                reason = "fixed"
+            else:
+                reason = "failed integrity check"
+            excluded.append((site, reason))
+        if not automatic_sites:
+            for chain, selectors in requested.items():
+                for selector in selectors:
+                    site = SiteID.from_legacy(chain, selector)
+                    if site not in candidates and site not in accepted:
+                        excluded.append((site, "not found"))
+        self.preprocessing_report.update(
+            accepted=accepted,
+            disulfides=sorted(bridges, key=str),
+            excluded=excluded,
+        )
+
         if not self.config.debug and os.path.isfile(f_in):
             os.remove(f_in)
 
@@ -264,10 +304,21 @@ class Titration:
             sites = {chain: ["all"] for chain in chains}
 
         for chain, site_list in sites.items():
-            if site_list == ["all"]:
+            if list(site_list) == ["all"]:
                 site_list = "all"
             else:
-                site_list = [str(site) for site in site_list]
+                selectors = [SiteID.from_legacy(chain, site) for site in site_list]
+                keys = [site.to_internal(renumbered.get(chain)) for site in selectors]
+                if len(set(keys)) != len(keys):
+                    raise ValueError(f"Colliding site numbers in chain {chain!r}")
+                site_list = [
+                    (
+                        str(key - TERMINAL_OFFSET) + site.terminal[0]
+                        if site.terminal
+                        else str(key)
+                    )
+                    for site, key in zip(selectors, keys)
+                ]
                 sites[chain] = site_list
             renumbered_chain = renumbered[chain] if chain in renumbered.keys() else {}
             self.molecules[chain] = Molecule(
@@ -686,17 +737,31 @@ def getTitrableSites(pdb, ser_thr_titration=True, debug=False):
     Returns:
         A dict mapping all titrable sites found in the pdb file
     """
-    chains = get_chains_from_file(pdb)
-    sites = {chain: "all" for chain in chains}
+    if Path(pdb).suffix.lower() in (".cif", ".mmcif"):
+        from pypka.clean.mmcif import convert_mmcif
 
-    chains_res = identify_tit_sites(pdb, chains)
+        with TemporaryDirectory() as directory:
+            converted = Path(directory) / "converted.pdb"
+            convert_mmcif(pdb, converted)
+            return getTitrableSites(str(converted), ser_thr_titration, debug)
+
+    with TemporaryDirectory() as directory:
+        normalized = str(Path(directory) / "sites.pdb")
+        insertions = normalize_structure(pdb, normalized, {})
+        chains = get_chains_from_file(normalized)
+        chains_res = identify_tit_sites(
+            normalized, chains, add_ser_thr=ser_thr_titration
+        )
 
     out_sites = {chain: [] for chain in chains_res.keys()}
 
     for chain, sites in chains_res.items():
         for resnumb, resname in sites.items():
             out_site = resnumb
-            if resname == "NTR":
+            if int(resnumb) in insertions.get(chain, {}):
+                terminal = resname if resname in ("NTR", "CTR") else None
+                out_site = SiteID(chain, *insertions[chain][int(resnumb)], terminal)
+            elif resname == "NTR":
                 out_site += "N"
             elif resname == "CTR":
                 out_site += "C"

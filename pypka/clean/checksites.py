@@ -6,8 +6,8 @@ from pypka.constants import (
     TITRABLETAUTOMERS,
     REGULARTITRATINGRES,
 )
-from pdbmender.ffconverter import main_chains
-from pdbmender.formats import new_pdb_line, read_pdb_line
+from pypka.clean.forcefield import main_chains
+from pypka.clean.formats import new_pdb_line, read_pdb_line
 import logging
 
 logger = logging.getLogger(__name__)

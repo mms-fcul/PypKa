@@ -48,10 +48,9 @@ jobs:
       - run:
           name: Install native dependencies
           command: |
-            sudo -A apt-get update
-            sudo -A apt-get install -y --no-install-recommends gawk python2.7
             # The py314 lock uses the delphi4py source distribution, which needs gfortran >= 10.
             if [ "<< parameters.python_env >>" = "py314" ]; then
+              sudo -A apt-get update
               sudo -A apt-get install -y --no-install-recommends gfortran-10
               echo 'export FC=gfortran-10' >> "$BASH_ENV"
             fi
@@ -62,6 +61,9 @@ jobs:
             set -e
             source "$BASH_ENV"
             pixi run --locked -e << parameters.python_env >> test_fast
+      - run:
+          name: Smoke test installed wheel on << parameters.python_env >>
+          command: pixi run --locked -e << parameters.python_env >> python .circleci/check_wheel.py
 
 workflows:
   test-all-supported-pythons:

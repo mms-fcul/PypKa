@@ -4,7 +4,7 @@ from copy import copy
 from pypka.log import checkDelPhiErrors
 from pypka.constants import KBOLTZ, LOG10
 
-from pdbmender.formats import new_pdb_line
+from pypka.clean.formats import new_pdb_line
 
 
 class Tautomer(object):

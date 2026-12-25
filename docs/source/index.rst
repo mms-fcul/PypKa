@@ -4,6 +4,7 @@
    :hidden:
 
    self
+   usage
    getting_started   
    development
    pypka
