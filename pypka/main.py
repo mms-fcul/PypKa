@@ -1,3 +1,4 @@
+import logging
 import os
 import json
 from contextlib import contextmanager, nullcontext
@@ -17,7 +18,7 @@ from pypka.clean.checksites import (
 from pypka.clean.cleaning import cleanPDB, inputPDBCheck
 from pypka.clean.pdb_out import write_output_structure
 from pypka.concurrency import create_solver, run_pb, run_interactions
-from pypka.config import Config
+from pypka.config import Config, validate_fixed_sites
 from pypka.constants import (
     KBOLTZ,
     TITRABLETAUTOMERS,
@@ -31,6 +32,7 @@ from pdbmender.utils import correct_insertion_codes
 # PDBmender still requires a process-wide working directory.
 _calculation_lock = Lock()
 
+logger = logging.getLogger(__name__)
 
 @contextmanager
 def _workspace(params, debug):
@@ -110,6 +112,9 @@ class Titration:
         with _calculation_lock:
             sites = deepcopy(sites)
             self.config = Config(parameters, sites, debug, mp_context)
+            fixed_sites = validate_fixed_sites(fixed_sites, sites)
+            if fixed_sites:
+                sites = {chain: list(values) for chain, values in sites.items()}
             with _workspace(self.config.pypka_params, self.config.debug):
                 if (
                     self.config.pypka_params["load_mc_energies"]
@@ -119,27 +124,32 @@ class Titration:
                 else:
                     self.normal_run(sites, fixed_sites, run)
 
-            print("Results")
-            print(self)
+            if self.config.pypka_params.progress:
+                print("Results")
+                print(self)
+
+    def _progress(self, message, end="\n"):
+        if self.config.pypka_params.progress:
+            print(message, end=end)
 
     def normal_run(self, sites, fixed_sites, run):
-        print("Start Preprocessing")
+        self._progress("Start Preprocessing")
         self.preprocessing(sites, fixed_sites)
         self.processDelPhiParams()
 
         if run == "preprocess":
             return
 
-        print("Start PB Calculations")
+        self._progress("Start PB Calculations")
         self._launch_pb()
 
         if run == "PB":
             return
 
-        print("Calculating site-site interactions")
+        self._progress("Calculating site-site interactions")
         self.calcSiteInteractionsParallel()
 
-        print("Start MC", end="\r")
+        self._progress("Start MC", end="\r")
         self.run_mc()
 
         if self.config.pypka_params["f_structure_out"]:
@@ -506,10 +516,10 @@ class Titration:
 
         results = run_pb(self.config, all_tautomers, self._solver_input, self._solver)
 
-        print("\rPB Runs Ended{:>80}".format(""))
+        self._progress("\rPB Runs Ended{:>80}".format(""))
 
         # Calculates the pKint of all tautomers
-        print("Calculating intrinsic pK values")
+        self._progress("Calculating intrinsic pK values")
         self.calcpKint(results)
 
     def run_mc(self):
@@ -520,7 +530,7 @@ class Titration:
         self.mc_steps_by_ph = dict(zip(mc.pH_values, mc.steps))
         text_pks, self.tit_curve = (mc.text_pks, mc.total_tit_curve)
 
-        print("\rMC Runs Ended{:>80}\n".format(""))
+        self._progress("\rMC Runs Ended{:>80}\n".format(""))
 
         if self.config.pypka_params["isoelectric_point"]:
             self.getIsoelectricPoint()

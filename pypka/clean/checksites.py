@@ -528,6 +528,10 @@ def fix_fixed_sites(molecules, fixed_sites, fname):
                 del fixed_sites[chain][site]
                 site = int(site[:-1]) + TERMINAL_OFFSET
                 fixed_sites[chain][site] = state
+            if site not in molecules[chain].sites:
+                raise ValueError(f"Fixed site {chain}:{site} was not prepared")
+            if state > len(molecules[chain].sites[site].tautomers):
+                raise ValueError(f"Invalid fixed state {state} for {chain}:{site}")
 
     for molecule in molecules.values():
         chain = molecule.chain

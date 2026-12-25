@@ -171,6 +171,8 @@ class Molecule:
             print((site.ref_tautomer))
 
     def addSite(self, resnum):
+        if resnum in self.sites:
+            raise ValueError(f"Site number collision in chain {self.chain!r}: {resnum}")
         sID = Site(resnum, self)
         self.sites[resnum] = sID
         self.sites_order.append(sID)
