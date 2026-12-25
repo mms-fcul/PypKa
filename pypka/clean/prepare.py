@@ -43,7 +43,7 @@ def normalize_structure(source, destination, report):
     return insertions
 
 
-def prepare_structure(source, output, family, optimize=True, report=None):
+def prepare_structure(source, output, family, optimize=True, report=None):  # noqa: C901
     # Import on demand: PB workers and saved-energy runs do not need PDB2PQR.
     from pdb2pqr import debump, hydrogens, io
     from pdb2pqr.forcefield import Forcefield

@@ -62,6 +62,9 @@ jobs:
             set -e
             source "$BASH_ENV"
             pixi run --locked -e << parameters.python_env >> test_fast
+      - run:
+          name: Smoke test installed wheel on << parameters.python_env >>
+          command: pixi run --locked -e << parameters.python_env >> python .circleci/check_wheel.py
 
 workflows:
   test-all-supported-pythons:
