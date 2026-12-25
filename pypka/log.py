@@ -1,7 +1,8 @@
 import os
+from pypka.config import Config
 
 
-def checkDelPhiErrors(filename, mode, debug):  # noqa: C901
+def checkDelPhiErrors(filename, mode=None):  # noqa: C901
     exceptions = []
     if mode == "readFiles":
         exceptions = ["part of system outside the box!", "has a net charge of"]
@@ -26,7 +27,7 @@ def checkDelPhiErrors(filename, mode, debug):  # noqa: C901
                 filename, errors
             )
         )
-    if not debug:
+    if not Config.debug:
         if os.path.isfile(filename):
             os.remove(filename)
         focusing_log = "{}_focusing".format(filename)

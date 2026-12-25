@@ -1,3 +1,4 @@
+from pypka.config import Config
 from pypka.constants import KBOLTZ, TERMINAL_OFFSET
 from pypka.tautomer import Tautomer
 
@@ -45,7 +46,6 @@ class Titsite:
         self.center = []
         self.type = ""
         self.pK = None
-        self.pKs = ()
 
         self.most_prob_states = {}
         self.final_states = {}
@@ -68,11 +68,7 @@ class Titsite:
             self.tautomers[tautomer] = tID
 
     def setpK(self, pK):
-        self.setpKs(() if pK is None else (pK,))
-
-    def setpKs(self, transitions):
-        self.pKs = tuple(transitions)
-        self.pK = self.pKs[0] if self.pKs else None
+        self.pK = pK
 
     def setTerminiResname(self, resname):
         self.termini_resname = resname
@@ -105,7 +101,7 @@ class Titsite:
         y = center[1]
         z = center[2]
         if boxsize:
-            if self.molecule.config.delphi_params["pbc_dim"] != 2:
+            if Config.delphi_params["pbc_dim"] != 2:
                 raise Exception(
                     "ERROR: The original center is only "
                     "needed for 2-dimensional calculation"
@@ -160,7 +156,7 @@ class Titsite:
         return reftau_prot_state
 
     def getCenterOriginal(self):
-        if self.molecule.config.delphi_params["pbc_dim"] != 2:
+        if Config.delphi_params["pbc_dim"] != 2:
             raise Exception(
                 "ERROR: The original center is only "
                 "needed for 2-dimensional calculation"
@@ -185,10 +181,6 @@ class Titsite:
     def getpK(self):
         return self.pK
 
-    def getpKs(self):
-        """All detected half-occupancy crossings in sampling order."""
-        return self.pKs
-
     def getTautProb(self, taut, pH):
         taut_i = taut - 1
         taut_prob = self.getTautsProb(pH)[taut_i]
@@ -206,22 +198,22 @@ class Titsite:
         return state_prob, taut_prob
 
     def getAverageProt(self, pH):
-        """Legacy analytical estimate with a string for out-of-range pKa."""
-        value = self.getAnalyticalProt(pH)
-        if value is None:
+        """Calculates the average protonation of a site at a given pH value
+
+        Args:
+            site (str): Residue number of the site with the suffix 'N'
+            or 'C' to indicate a N-ter or C-ter, respectively.
+
+            pH (float): pH value
+
+        Returns:
+            A float of the average protonation of the site at the
+            selected pH value
+        """
+        if not self.pK:
             return "pk Not In Range"
-        return value
-
-    def getAnalyticalProt(self, pH):
-        """Henderson-Hasselbalch estimate from the first pKa, or None."""
-        if self.pK is None:
-            return None
-        ratio = 10.0 ** -abs(self.pK - pH)
-        return (1.0 if self.pK >= pH else ratio) / (1.0 + ratio)
-
-    def getSampledProt(self, pH):
-        """Return the Monte Carlo mean at an exact sampled pH."""
-        return self.tit_curve[pH]
+        average_prot = 10 ** (self.pK - pH) / (1 + 10 ** (self.pK - pH))
+        return average_prot
 
     def getProtState(self, pH):
         """Indicates the most probable protonation state of a site at a given
@@ -325,11 +317,11 @@ class Titsite:
         site1 = self
         pairs = [(site1, site2), (site2, site1)]
 
-        all_sites = self.molecule.config.parallel_params.all_sites
+        all_sites = Config.parallel_params.all_sites
 
-        interactions_look = self.molecule.config.parallel_params.interactions_look
+        interactions_look = Config.parallel_params.interactions_look
 
-        temperature = self.molecule.config.pypka_params["temp"]
+        temperature = Config.pypka_params["temp"]
         interactions = []
         for pair in pairs:
             site1 = pair[0]
@@ -349,7 +341,7 @@ class Titsite:
                     state1 = int(taut1.name[-1])
                     state2 = int(taut2.name[-1])
 
-                    if self.molecule.config.debug:
+                    if Config.debug:
                         print(
                             (nsite1, nsite2, state1, state2, taut1.name, taut2.name, gg)
                         )

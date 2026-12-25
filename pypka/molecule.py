@@ -6,7 +6,7 @@ from pypka.titsite import Titsite as Site
 class Molecule:
     """Molecule with more than one titrable sites"""
 
-    def __init__(self, chain, sites, icodes, config=None):
+    def __init__(self, chain, sites, icodes):
         """
         #TODO: update docstring
 
@@ -40,7 +40,6 @@ class Molecule:
         self.site_interactions (list):
             contains tuples with pairs of site objects
         """
-        self.config = config
         self.input_sites = sites
         self.chain = chain
         self.icodes = icodes
@@ -94,7 +93,10 @@ class Molecule:
         return self.sites_order
 
     def getArrayPosition(self, atom_id):
-        """Return the index of the atom in the DelPhi position array."""
+        """Returns the index of the atom in DelPhi position array
+
+        Disclamer: used only in testing
+        """
         return self.atoms_array_position[atom_id]
 
     def getAtomsList(self):
@@ -171,8 +173,6 @@ class Molecule:
             print((site.ref_tautomer))
 
     def addSite(self, resnum):
-        if resnum in self.sites:
-            raise ValueError(f"Site number collision in chain {self.chain!r}: {resnum}")
         sID = Site(resnum, self)
         self.sites[resnum] = sID
         self.sites_order.append(sID)
