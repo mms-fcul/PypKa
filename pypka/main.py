@@ -433,7 +433,7 @@ class Titration:
                 f_new1.write(pkints)
                 f_new2.write(contributions)
 
-    def calcSiteInteractionsParallel(self):
+    def calcSiteInteractionsParallel(self):  # noqa: C901
         """Calculate both directions of each pair and average the energies."""
 
         def writeDatHeader(sites):

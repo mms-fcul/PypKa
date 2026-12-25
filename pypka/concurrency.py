@@ -9,6 +9,7 @@ from pathlib import Path
 from queue import SimpleQueue
 from tempfile import mkdtemp
 from time import monotonic
+from typing import Callable
 
 import numpy as np
 from delphi4py import DelPhi4py
@@ -18,7 +19,7 @@ from pypka.log import checkDelPhiErrors
 from pypka.mc.mc import interaction_rows, prepare_mc, sample_chunks, sample_mc
 
 # Each DelPhi process installs its own solver job.
-_worker = ContextVar("worker")
+_worker: ContextVar[Callable[[int], object]] = ContextVar("worker")
 
 
 def _initialize_worker(job):
@@ -185,7 +186,7 @@ def _interaction_rows(config, signs, blocks):
     if workers < 2:
         return job(blocks)
     size = (len(blocks) + workers - 1) // workers
-    batches = [blocks[i : i + size] for i in range(0, len(blocks), size)]
+    batches = [blocks[i:i + size] for i in range(0, len(blocks), size)]
     return [row for batch in run_jobs(config, job, batches) for row in batch]
 
 
