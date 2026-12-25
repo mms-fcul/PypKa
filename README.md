@@ -58,6 +58,15 @@ Each `Titration` owns its parameters and results. Parallel DelPhi runs use
 Use `ncpus=1` for serial execution, or pass `mp_context` to `Titration`
 to use another multiprocessing context for DelPhi.
 
+PypKa uses delphi4py as Poisson-Boltzmann solver. Optionally,
+[NextGenPB Lite](https://github.com/concept-lab/NextGenPB/tree/nextgenpb-lite)
+can be used instead with `pb_solver = ngpb_lite`:
+
+```bash
+pixi install -e ngpb
+pixi run -e ngpb pypka parameters.dat
+```
+
 Interaction and Monte Carlo kernels release the GIL and use up to `ncpus`
 threads sharing read-only numerical inputs. Small interaction workloads run
 serially to avoid thread overhead. Monte Carlo prepares state arrays and
@@ -155,6 +164,9 @@ For more info check [CONTRIBUTING](./CONTRIBUTING.rst)
   DelPhi which is proprietary. To use DelPhi the user is required to
   download the DelPhi license
   [here](https://honiglab.c2b2.columbia.edu/software/cgi-bin/software.pl?input=DelPhi)
+
+  nextgenpb-lite, the optional alternative solver, is distributed under the
+  GPL-3.0-or-later.
 
 ## Contacts
 

@@ -34,6 +34,23 @@ On Debian-based systems the build dependencies can be installed with::
 
   apt install gcc gfortran libgfortran4
 
+Optional: ngpb-lite
+~~~~~~~~~~~~~~~~~~~
+
+PypKa can use `NextGenPB Lite <https://github.com/concept-lab/NextGenPB/tree/nextgenpb-lite>`_
+instead of delphi4py as Poisson-Boltzmann solver (:py:data:`pb_solver` = ngpb_lite).
+It is not available on PyPI and requires a C++ toolchain with CGAL and Boost
+(Python 3.10 to 3.13), so the easiest way to install it is with
+`Pixi <https://pixi.sh>`_ from a clone of the PypKa repository::
+
+   pixi install -e ngpb
+   pixi run -e ngpb pypka <PARAMETERS_FILE>
+
+The Pixi environment installs nextgenpb-lite from the
+`pedrishi/NextGenPB <https://github.com/pedrishi/NextGenPB/tree/nextgenpb-lite-pypka>`_
+fork, which only adds a performance fix to the upstream ``nextgenpb-lite`` branch.
+nextgenpb-lite is distributed under the GPL-3.0-or-later.
+
 Via Docker
 ----------
 

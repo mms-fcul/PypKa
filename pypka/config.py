@@ -9,7 +9,13 @@ from pprint import pformat
 
 from psutil import cpu_count
 
-from pypka.constants import IGNORED_PARAMS, MANDATORY_PARAMS, TITRABLETAUTOMERS
+from pypka.constants import (
+    IGNORED_PARAMS,
+    MANDATORY_PARAMS,
+    NGPB_MESHES,
+    PB_SOLVERS,
+    TITRABLETAUTOMERS,
+)
 from pypka.site_id import SiteID
 
 logger = logging.getLogger(__name__)
@@ -189,6 +195,8 @@ class Config:
 
         if self.delphi_params["pbc_dim"] == 2:
             self.delphi_params.set_nonlinear_params(self.pypka_params, parameters)
+
+        self.delphi_params.check_solver_support()
 
         if "lipid_definition" in parameters:
             self.pypka_params.define_lipids(parameters["lipid_definition"])
@@ -650,6 +658,12 @@ class DelPhiConfig(ParametersDict):
 
         self.reference_charges = None
 
+        # Poisson-Boltzmann solver: "delphi4py" or "ngpb_lite"
+        self.pb_solver = "delphi4py"
+        # ngpb_lite only. "local": fine octree only around the titrating site
+        # "octree": uniform fine octree covering the whole solute
+        self.ngpb_mesh = "local"
+
         self.input_type = {
             "perfil": float,
             "gsize": int,
@@ -670,6 +684,8 @@ class DelPhiConfig(ParametersDict):
             "epsin": float,
             "nanoshaper": int,
             "truncated_grid": bool,
+            "pb_solver": str,
+            "ngpb_mesh": str,
         }
 
         self.input_special_conditions = {
@@ -686,6 +702,8 @@ class DelPhiConfig(ParametersDict):
             "precision": ("single", "double"),
             "pbc_dim": (0, 2),
             "nanoshaper": (0, 1, 2, 3, 4, -1),
+            "pb_solver": PB_SOLVERS,
+            "ngpb_mesh": NGPB_MESHES,
         }
 
     def check_conditions(self, param_name, param_value):
@@ -709,6 +727,22 @@ class DelPhiConfig(ParametersDict):
             self["nonit"] = 5
         if pypka_config["cutoff"] == -1 and "cutoff" not in input_params:
             pypka_config["cutoff"] = 5
+
+    def check_solver_support(self):
+        """Raise if the selected solver can not handle the requested system."""
+        if self["pb_solver"] != "ngpb_lite":
+            return
+
+        if self["pbc_dim"] == 2:
+            raise ValueError(
+                'pb_solver "ngpb_lite" does not support periodic boundary '
+                "conditions (pbc_dimensions = 2). Use pb_solver = delphi4py."
+            )
+        if self["nonit"] > 0:
+            raise ValueError(
+                'pb_solver "ngpb_lite" only solves the linearized '
+                "Poisson-Boltzmann equation (nonit must be 0)."
+            )
 
     def redefineScale(self, box):
         scaleP = (self["gsize"] - 1) / box[0]
