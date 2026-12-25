@@ -7,6 +7,7 @@ from .builder.check_diffs import compareFiles
 
 sys.path.insert(1, "../")
 from pypka import Titration
+from pypka.config import MCConfig
 
 ncpus = -1
 
@@ -810,6 +811,11 @@ Predicted Isoelectric Point: 6.528696803645706
 
 
 class TestAPI(object):
+    @pytest.mark.parametrize("value", ["8,2", "7,8,9"])
+    def test_invalid_ph_range(self, value):
+        with pytest.raises(ValueError, match="pH can be a single value or a range"):
+            MCConfig().set_pH_values({"pH": value})
+
     def test_api_ktp_gro(self):
         os.system(
             "rm -f LOG* *out *gro *pdb *pqr *crg *sites cent contributions interactions.dat pkint"

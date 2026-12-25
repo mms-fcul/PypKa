@@ -144,7 +144,7 @@ class Titration:
 
         self.run_mc()
 
-    def preprocessing(self, sites, fixed_sites):
+    def preprocessing(self, sites, fixed_sites):  # noqa: C901
         def create_tit_sites(fname, chains_res):
             for _, molecule in self.molecules.items():
                 molecule.deleteAllSites()
@@ -435,7 +435,7 @@ class Titration:
                 f_new1.write(pkints)
                 f_new2.write(contributions)
 
-    def calcSiteInteractionsParallel(self):
+    def calcSiteInteractionsParallel(self):  # noqa: C901
         """
         Calculates the pairwise interaction energies
 
@@ -579,9 +579,10 @@ class Titration:
                 )
             elif self.isoelectric_point_limit:
                 pH, limit, charge = self.isoelectric_point_limit
-                text_pks += "\nPredicted Isoelectric Point: {0} Limit: {1} \nCharge at pH {0}: {2}\n".format(
-                    pH, limit, charge
-                )
+                text_pks += (
+                    "\nPredicted Isoelectric Point: {0} Limit: {1} \n"
+                    "Charge at pH {0}: {2}\n"
+                ).format(pH, limit, charge)
 
         if Config.pypka_params["f_out"]:
             with open(Config.pypka_params["f_out"], "w") as f:
@@ -603,7 +604,10 @@ class Titration:
 
     def getTitrationCurve(self):
         if Config.pypka_params["sites"] != "all":
-            warn_message = "The titration curve weighted by charges can only be calculated when titrating all sites."
+            warn_message = (
+                "The titration curve weighted by charges can only be calculated "
+                "when titrating all sites."
+            )
             raise Exception(warn_message)
 
         sites = self.get_all_sites(get_list=True)

@@ -2,6 +2,7 @@
 max-line-length = 100
 exclude = 
 	.git,
+	.pixi,
 	__pycache__,
 	docs,
 	tests,

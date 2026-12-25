@@ -206,8 +206,11 @@ class Tautomer(object):
             outputfile=logfile,
         )
 
-    def setDetailsFromWholeMolecule(self):
-        """Set DelPhi parameters to run a calculation of a whole molecule (all sites neutral, except one)."""
+    def setDetailsFromWholeMolecule(self):  # noqa: C901
+        """Set DelPhi parameters to run a calculation of a whole molecule.
+
+        All sites are neutral, except one.
+        """
         (
             _,
             delphimol,
@@ -618,7 +621,8 @@ class Tautomer(object):
             atinf = delphimol.get_atinf()
             # for atom_name, atom_id, atom_position in molecule.iterAtoms():
             #    print (atinf[atom_position].value, p_chrgv4[atom_position], p_rad3[atom_position],
-            #           p_atpos[atom_position][0], p_atpos[atom_position][1], p_atpos[atom_position][2])
+            #           p_atpos[atom_position][0], p_atpos[atom_position][1],
+            #           p_atpos[atom_position][2])
 
         filename = "{0}_{1}.prm".format(self.name, self.site.res_number)
         logfile = "LOG_runDelPhi_{0}_{1}_{2}_wholeprotein".format(
@@ -745,7 +749,7 @@ class Tautomer(object):
             if atom_position in lookup_atoms_keys:
                 atom_id, atom_name = Config.delphi_params.lookup_atoms[atom_position]
 
-            if atom_id == None or atom_id not in self.site.getAtomNumbersList():
+            if atom_id is None or atom_id not in self.site.getAtomNumbersList():
                 if cutoff != -10:  # -1 is off times 10 from the conversion
                     distance = self.distance_to(delphimol.p_atpos[atom_position])
                     if distance > cutoff_sq:

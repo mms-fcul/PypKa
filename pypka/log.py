@@ -2,7 +2,7 @@ import os
 from pypka.config import Config
 
 
-def checkDelPhiErrors(filename, mode=None):
+def checkDelPhiErrors(filename, mode=None):  # noqa: C901
     exceptions = []
     if mode == "readFiles":
         exceptions = ["part of system outside the box!", "has a net charge of"]

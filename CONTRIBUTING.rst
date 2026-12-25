@@ -67,15 +67,32 @@ Ready to contribute? Here's how to set up `pypka` for local development.
     $ cd pypka/
     $ pixi install
 
+   For tests that prepare structures, pdbmender 0.6.1 calls ``python2.7``
+   from ``PATH`` and ``/usr/bin/gawk``. The ``py314`` environment also
+   builds delphi4py from source, requiring a C++ compiler and GNU Fortran
+   10 or newer. CircleCI provides these tools outside the Python 3 Pixi
+   environment.
+
 4. Create a branch for local development::
 
     $ git checkout -b name-of-your-bugfix-or-feature
 
    Now you can make your changes locally.
 
-5. When you're done making changes, check that your changes pass the tests::
+5. When you're done making changes, check that your changes pass the linters
+   and the tests::
 
+    $ pixi run lint
     $ pixi run test
+
+   CircleCI runs ``test_fast`` on Python 3.9 through 3.14. It covers the
+   KTP CLI and API calculations and invalid pH ranges.
+   To reproduce one job, run ``pixi run --locked -e py312 test_fast``.
+   Use ``pixi run test`` for the full suite, including larger proteins.
+
+   ``lint`` runs mypy and flake8 with the settings in ``.mypy.ini`` and
+   ``.flake8``. To reproduce the CircleCI job, run
+   ``pixi run --locked -e py312 lint``.
 
 6. Commit your changes and push your branch to GitHub::
 

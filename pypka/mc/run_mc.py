@@ -33,7 +33,10 @@ class MonteCarlo:
         self.sites = sites
         self.nsites = len(sites)
 
-        if not Config.pypka_params["load_mc_energies"] and not Config.pypka_params["load_mc_energies_dict"]:
+        if (
+            not Config.pypka_params["load_mc_energies"]
+            and not Config.pypka_params["load_mc_energies_dict"]
+        ):
             self.init_mc_vars()
         self.run()
         self.get_pkas()
@@ -147,6 +150,7 @@ class MonteCarlo:
         )
 
         self.total_tit_curve = {}
+        prev_prots = None
         for pHstep, pH in enumerate(self.pH_values):
             ph_avgs_prots = self.avgs_all[pHstep] / mcsteps
             self.total_tit_curve[pH] = sum(ph_avgs_prots) / self.nsites

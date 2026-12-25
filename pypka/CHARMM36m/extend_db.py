@@ -1,4 +1,4 @@
-### USER INPUT ##
+# USER INPUT
 
 rt = 2  # Options: 2 5 'zero' 'min'
 
@@ -16,7 +16,7 @@ template_crg_db = "DataBaseT_template.crg"  # NTR and CTR charges are copied fro
 
 ignore_list = ()
 
-### MAIN ###
+# MAIN
 
 # when adding new titratable residues please include them here
 sizes = {
