@@ -108,8 +108,10 @@ def test_cli(case, tmp_path):
     settings = reference / "parameters.dat"
     _, _, params = read_settings(settings)
     shutil.copy(reference / params["structure"], tmp_path)
+    # The CLI and API reference outputs were generated with fixed-length chains.
     (tmp_path / settings.name).write_text(
         re.sub(r"(?m)^ncpus\s*=.*$", f"ncpus = {ncpus}", settings.read_text())
+        + "\nmc_convergence = disabled\n"
     )
     subprocess.run(
         [sys.executable, "-m", "pypka", settings.name], cwd=tmp_path, check=True
@@ -130,6 +132,40 @@ def test_pka_reference_comparison(tmp_path):
         actual.write_text(row + "\n")
         with pytest.raises(AssertionError):
             check_output(actual, reference)
+
+
+class TestPKADR:
+    benchmark = FIXTURES.parent / "benchmarks" / "pkad-r"
+
+    @pytest.mark.parametrize(
+        "script, expected",
+        [("benchmark.py", "metrics.csv"), ("shift_metrics.py", "shift_metrics.csv")],
+    )
+    def test_frozen_scores(self, script, expected):
+        output = subprocess.check_output([sys.executable, str(self.benchmark / script)])
+        assert output == (self.benchmark / expected).read_bytes()
+
+    def test_shift_boundaries_and_missing_predictions(self, monkeypatch):
+        monkeypatch.syspath_prepend(str(self.benchmark))
+        from shift_metrics import profile
+
+        rows = [
+            {"experiment": "6.54", "null": "6.54", "partial": "7.54"},
+            {"experiment": "5.54", "null": "6.54", "partial": ""},
+            {"experiment": "8.54", "null": "6.54", "partial": ""},
+        ]
+        perfect = profile("smoke", "unflagged", rows, "experiment")
+        assert perfect["small_n"] == perfect["medium_n"] == perfect["large_n"] == 1
+        assert float(perfect["shift_skill_pct"]) == 100
+        assert float(perfect["shift_response"]) == 1
+
+        null = profile("smoke", "unflagged", rows, "null")
+        assert float(null["shift_skill_pct"]) == float(null["shift_response"]) == 0
+
+        partial = profile("smoke", "unflagged", rows, "partial")
+        assert partial["n"] == 1
+        assert float(partial["rmse"]) == 1
+        assert partial["shift_skill_pct"] == partial["shift_response"] == ""
 
 
 def test_decimal_grid():
@@ -193,6 +229,7 @@ def test_saved_mc_sweep_prepares_once(tmp_path, monkeypatch):
     "mode, expected_steps",
     [
         ("conservative", [145000, 140000, 160000]),
+        (None, [100000, 95000, 95000]),
         ("balanced", [100000, 95000, 95000]),
         ("fast", [70000, 65000, 75000]),
     ],
@@ -201,7 +238,9 @@ def test_adaptive_mc_matches_calibration(mode, expected_steps, tmp_path, monkeyp
     monkeypatch.chdir(tmp_path)
     folder = FIXTURES / "proteins/2A25_decoupledmc"
     settings = (folder / "parameters.dat").read_text()
-    Path("settings.dat").write_text(settings + f"\nmc_convergence = {mode}\n")
+    if mode is not None:
+        settings += f"\nmc_convergence = {mode}\n"
+    Path("settings.dat").write_text(settings)
     _, _, params = read_settings("settings.dat")
     params.update(
         structure=str(folder / params["structure"]),
@@ -483,6 +522,7 @@ class TestAPI(object):
             "temp": 310,
             "grid_fill": 0.8,  # FUTURE VERSION
             "ncpus": ncpus,
+            "mc_convergence": "disabled",
             "pH": "-5,15",
             "pHstep": 0.2,
             "logfile": "LOGFILE",
@@ -515,6 +555,7 @@ class TestAPI(object):
             "temp": 310,
             "grid_fill": 0.8,
             "ncpus": ncpus,
+            "mc_convergence": "disabled",
             "pH": "0,15",
             "pHstep": 0.2,
             "logfile": "LOGFILE",
@@ -550,6 +591,7 @@ class TestAPI(object):
             "temp": 310,
             "grid_fill": 0.8,  # FUTURE VERSION
             "ncpus": ncpus,
+            "mc_convergence": "disabled",
             "pH": "-5,15",
             "pHstep": 0.2,
             "logfile": "LOGFILE",
@@ -581,6 +623,7 @@ class TestAPI(object):
             "temp": 310,
             "grid_fill": 0.8,  # FUTURE VERSION
             "ncpus": ncpus,
+            "mc_convergence": "disabled",
             "pH": "0,15",
             "pHstep": 0.25,
             "logfile": "LOGFILE",
@@ -615,6 +658,7 @@ class TestAPI(object):
             "temp": 310,
             "grid_fill": 0.8,  # FUTURE VERSION
             "ncpus": ncpus,
+            "mc_convergence": "disabled",
             "pH": "0,15",
             "pHstep": 0.25,
             "logfile": "LOGFILE",
@@ -671,6 +715,7 @@ class TestAPI(object):
         params = {
             "structure": str(FIXTURES / "proteins/Ab269/Ab269-RBD.pdb"),
             "ncpus": ncpus,
+            "mc_convergence": "disabled",
             "epsin": 15,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -692,6 +737,7 @@ class TestAPI(object):
         params = {
             "structure": str(FIXTURES / "penta/ASP/asp1.gro"),
             "ncpus": ncpus,
+            "mc_convergence": "disabled",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -717,6 +763,7 @@ class TestAPI(object):
         params = {
             "structure": str(FIXTURES / "penta/CTR/ctr1.gro"),
             "ncpus": ncpus,
+            "mc_convergence": "disabled",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -742,6 +789,7 @@ class TestAPI(object):
         params = {
             "structure": str(FIXTURES / "penta/CYS/protein_000.gro"),
             "ncpus": ncpus,
+            "mc_convergence": "disabled",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -767,6 +815,7 @@ class TestAPI(object):
         params = {
             "structure": str(FIXTURES / "penta/GLU/protein_000.gro"),
             "ncpus": ncpus,
+            "mc_convergence": "disabled",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -792,6 +841,7 @@ class TestAPI(object):
         params = {
             "structure": str(FIXTURES / "penta/HIS/protein_000.gro"),
             "ncpus": ncpus,
+            "mc_convergence": "disabled",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -817,6 +867,7 @@ class TestAPI(object):
         params = {
             "structure": str(FIXTURES / "penta/LYS/protein_000.gro"),
             "ncpus": ncpus,
+            "mc_convergence": "disabled",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -842,6 +893,7 @@ class TestAPI(object):
         params = {
             "structure": str(FIXTURES / "penta/NTR/protein_000.gro"),
             "ncpus": ncpus,
+            "mc_convergence": "disabled",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -867,6 +919,7 @@ class TestAPI(object):
         params = {
             "structure": str(FIXTURES / "penta/TYR/protein_001.gro"),
             "ncpus": ncpus,
+            "mc_convergence": "disabled",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,

@@ -70,14 +70,16 @@ sums, to preserve floating-point accumulation order. New saved-energy files
 include site identities and calculation metadata. Both JSON and compressed
 NPZ are supported; legacy JSON remains readable for MC sampling.
 
-### Optional Monte Carlo early stopping
+### Monte Carlo early stopping
 
-Set `mc_convergence = balanced` in the CLI settings or pass
-`"mc_convergence": "balanced"` in the Python parameters. Choose
-`conservative` (0.003), `balanced` (0.004), or `fast` (0.005). These are
+The CLI and Python API default to `balanced` (0.004). Choose `conservative`
+(0.003) for a tighter target or `fast` (0.005) for a looser one. These are
 absolute Monte Carlo standard error targets, not pKa error bounds. The
-corresponding numeric values are also accepted. The default, `disabled`,
-runs exactly `mcsteps` samples at every pH.
+corresponding numeric values are also accepted.
+
+To reproduce fixed-length runs, set `mc_convergence = disabled` in the CLI
+settings or pass `"mc_convergence": "disabled"` in the Python parameters.
+This runs exactly `mcsteps` samples at every pH.
 
 With a mode enabled, each pH stops independently after three successful
 checks or at `mcsteps`, whichever comes first. Inspect
@@ -113,6 +115,25 @@ Each calculation uses a private temporary directory for intermediate files.
 Debug mode keeps it in a `pypka-*` subdirectory and logs its location.
 Because the external tools use the process working directory, use separate
 processes for concurrent calculations and distinct paths for requested outputs.
+
+## PKAD-R benchmark
+
+Use the [PKAD-R benchmark](./benchmarks/pkad-r/) to check changes against
+experimental pKa values and the frozen PypKa 2.10.0 predictions. The tiers
+are cumulative. The 2.10.0 baseline below includes unflagged side chains
+and termini.
+
+| Tier | Structures | Sites scored | RMSE | Shift skill |
+| --- | --- | ---: | ---: | ---: |
+| Smoke | 4LZT | 21 | 0.889 | +30.54% |
+| Development | Smoke + 3EBX, 4PTI, 1ERT, 2RN2 | 77 | 1.029 | +20.87% |
+| Validation | All 104 structures | 575 of 615 | 1.107 | +2.89% |
+
+Shift skill gives small, medium and large experimental pKa shifts equal
+weight so the many small shifts do not dominate the comparison. The
+[benchmark guide](./benchmarks/pkad-r/README.rst) explains how to rerun just
+the checkout, interpret shift response and compare with PROPKA, pKAI, pKAI+,
+DelPhiPKa, MCCE and a model-compound baseline on the same sites.
 
 ## Contributing
 

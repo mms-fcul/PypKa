@@ -739,7 +739,7 @@ class MCConfig(ParametersDict):
         self.seed = 1234567
         self.couple_min = 2.0
         self.mcsteps = 200000
-        self.mc_convergence = "disabled"
+        self.mc_convergence = "balanced"
         self.eqsteps = 1000
 
         self.pH_values = []
