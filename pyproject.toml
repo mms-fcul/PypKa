@@ -24,6 +24,9 @@ dependencies = [
   "psutil",
   "delphi4py==1.6.1",
   "pdbmender==0.6.1",
+  "mmcif-pdbx>=2.0,<3",
+  "pdb2pqr==3.6.2; python_version < '3.10'",
+  "pdb2pqr==3.8.0; python_version >= '3.10'",
   "numpy>=2,<3"
 ]
 
@@ -124,13 +127,13 @@ py314 = { features = ["runtime", "py314", "dev"] }
 [tool.pixi.tasks]
 build = "python -m build"
 compile-mc = "python setup.py build_ext --inplace"
-coverage = "cd tests && coverage run -m pytest test.py && coverage report -m --include='/*/pypka/pypka/*' && coverage html --include='*/pypka/pypka/*' -d html_coverage"
+coverage = "cd tests && coverage run -m pytest test.py test_*.py && coverage report -m --include='/*/pypka/pypka/*' && coverage html --include='*/pypka/pypka/*' -d html_coverage"
 docs = "rm -f docs/pypka.rst docs/modules.rst && sphinx-apidoc -o docs/ pypka && make -C docs clean html"
 format = "isort *.py pypka/clean/*.py && black pypka"
 lint = "mypy && flake8"
 publish = "python -m twine upload dist/*"
-test = "cd tests && pytest test.py"
-test_fast = "cd tests && pytest test.py -k 'ktp or invalid_ph_range'"
+test = "cd tests && pytest test.py test_*.py"
+test_fast = "cd tests && pytest test.py test_*.py -k 'ktp or invalid_ph_range'"
 
 [tool.pixi.tasks.bump]
 cmd = "bump2version {{ part }}"

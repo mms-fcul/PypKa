@@ -1,0 +1,144 @@
+"""Python 3 PDB2PQR preparation with PypKa-compatible force-field names."""
+
+from pathlib import Path
+
+from pdbmender import utils
+from pdbmender.formats import new_pqr_line
+from pypka.constants import INSERTIONCODE_OFFSET
+
+
+def normalize_structure(source, destination, report):
+    """Keep author numbering even when PDBmender shifts a colliding offset."""
+    original = Path(source).read_text().splitlines()
+    utils.correct_insertion_codes(
+        source,
+        destination,
+        insertion_offset=INSERTIONCODE_OFFSET,
+        replace_empty_chain=False,
+    )
+    identities = {}
+    insertions = {}
+    alternatives = set()
+    modified = set()
+    with open(destination) as stream:
+        for line, normalized in zip(original, stream):
+            if line.startswith("MODRES"):
+                modified.add(line[12:27].strip())
+            if not line.startswith("ATOM "):
+                continue
+            chain = line[21]
+            author = int(line[22:26]), line[26].strip()
+            number = int(normalized[22:26])
+            if (
+                normalized[26].strip()
+                or identities.setdefault((chain, number), author) != author
+            ):
+                raise ValueError(f"Ambiguous residue numbering at {chain}:{author}")
+            if author[1]:
+                insertions.setdefault(chain, {})[number] = author
+            if line[16].strip():
+                alternatives.add((chain, *author, line[16]))
+    report["alternate_locations"] = sorted(alternatives)
+    report["modified_residues"] = sorted(modified)
+    return insertions
+
+
+def prepare_structure(source, output, family, optimize=True, report=None):
+    # Import on demand: PB workers and saved-energy runs do not need PDB2PQR.
+    from pdb2pqr import debump, hydrogens, io
+    from pdb2pqr.forcefield import Forcefield
+    from pdb2pqr.main import drop_water, is_repairable, setup_molecule
+
+    fixed = Path(source).with_suffix(".fixed.pdb")
+    utils.correct_insertion_codes(source, fixed)
+    records, _ = io.get_molecule(str(fixed))
+    molecule, definition, _ = setup_molecule(
+        drop_water(records), io.get_definitions(), None
+    )
+    molecule.set_termini()
+    molecule.update_bonds()
+    if is_repairable(molecule, False):
+        if report is not None:
+            report["repaired_atoms"] = [
+                (residue.chain_id, residue.res_seq, name)
+                for residue in molecule.residues
+                for name in getattr(residue, "missing", ())
+            ]
+        molecule.repair_heavy()
+    molecule.update_ss_bridges()
+
+    class BackboneDebump(debump.Debump):
+        def debump_residue(self, residue, conflict_names):
+            # PDB2PQR rotates atoms by distance from CA. Terminal atoms are
+            # two bonds away but must not rotate with the side chain.
+            backbone = {"OXT", "H2", "H3"}
+            for atom in residue.atoms:
+                if atom.name in backbone:
+                    atom.refdistance = -1
+            conflicts = [name for name in conflict_names if name not in backbone]
+            return not conflicts or super().debump_residue(residue, conflicts)
+
+    debumper = BackboneDebump(molecule)
+    debumper.debump_biomolecule()
+    molecule.add_hydrogens()
+    debumper.debump_biomolecule()
+    handler = hydrogens.HydrogenRoutines(debumper, hydrogens.create_handler())
+    if optimize:
+        handler.set_optimizeable_hydrogens()
+        molecule.hold_residues(None)
+        handler.initialize_full_optimization()
+    else:
+        handler.initialize_wat_optimization()
+    handler.optimize_hydrogens()
+    handler.cleanup()
+    # PypKa needs both imidazole hydrogens to enumerate histidine tautomers.
+    molecule.set_hip()
+    molecule.set_states()
+
+    # PDB2PQR does not ship the GROMOS united-atom tables. Use the same
+    # preparation tables for all families as PDBmender, not PARSE defaults.
+    family = family.upper()
+    if family not in ("GROMOS", "AMBER", "CHARMM"):
+        raise ValueError(f"Unsupported preparation force field: {family}")
+    tables = Path(utils.__file__).parent / "pdb2pqr" / "dat"
+    ff = Forcefield(
+        family, definition, tables / f"{family}.DAT", tables / f"{family}.names"
+    )
+    atoms, _ = molecule.apply_force_field(ff)
+    molecule.apply_name_scheme(ff)
+    # A 5' terminal patch can remove P but leave its OP1/OP2 aliases.
+    atoms = [
+        atom
+        for atom in atoms
+        if atom.name not in ("OP1", "OP2", "O1P", "O2P") or atom.residue.has_atom("P")
+    ]
+    if family == "GROMOS":
+        # PypKa excludes proline N-termini; its PRO tables have no amide H.
+        atoms = [
+            atom
+            for atom in atoms
+            if not (atom.res_name == "PRO" and atom.name in ("H", "H1", "H2", "H3"))
+        ]
+    if not atoms:
+        raise ValueError(f"No atoms matched the {family} preparation tables")
+    with open(output, "w") as stream:
+        for i, atom in enumerate(atoms, 1):
+            stream.write(
+                new_pqr_line(
+                    i,
+                    atom.name,
+                    atom.res_name,
+                    atom.res_seq,
+                    atom.x,
+                    atom.y,
+                    atom.z,
+                    atom.ffcharge,
+                    atom.radius,
+                    chain=atom.chain_id,
+                )
+            )
+    bridges = {}
+    for residue in molecule.residues:
+        if getattr(residue, "ss_bonded", False):
+            bridges.setdefault(residue.chain_id, []).append(residue.res_seq)
+    return bridges

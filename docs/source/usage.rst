@@ -6,6 +6,12 @@ Usage
    
    usage/methods
    usage/parameters
+   usage/replay
+   usage/exact
+   usage/diagnostics
+   usage/mmcif
+   usage/manifest
+   usage/replicas
 
 
 ====================

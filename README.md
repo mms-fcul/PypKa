@@ -29,8 +29,8 @@ Starting templates for the the API and CLI usage can be found [here](https://pyp
 ## Development
 
 This repository is managed with [Pixi](https://pixi.sh). The integration
-tests need `/usr/bin/gawk` and PDBmender's legacy `python2.7` helper. Pixi
-can supply the helper separately from the Python 3 test environment:
+tests need `/usr/bin/gawk` for PDBmender's tautomer generator. PDB2PQR
+runs in the same Python 3 environment as PypKa:
 
 ```bash
 pixi install
@@ -43,7 +43,7 @@ PypKa supports CPython 3.9 through 3.14. One Pixi environment is provided per
 supported version, so the test suite can be run against any of them:
 
 ```bash
-pixi exec --spec 'python=2.7' -- pixi run -e py314 test
+pixi run -e py314 test
 ```
 
 CLI tests run in temporary directories and compare against the checked-in

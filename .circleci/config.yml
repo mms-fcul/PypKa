@@ -49,7 +49,7 @@ jobs:
           name: Install native dependencies
           command: |
             sudo -A apt-get update
-            sudo -A apt-get install -y --no-install-recommends gawk python2.7
+            sudo -A apt-get install -y --no-install-recommends gawk
             # The py314 lock uses the delphi4py source distribution, which needs gfortran >= 10.
             if [ "<< parameters.python_env >>" = "py314" ]; then
               sudo -A apt-get install -y --no-install-recommends gfortran-10

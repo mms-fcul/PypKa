@@ -41,11 +41,11 @@ capabilities (:py:data:`ncpus`).
 Flexibility of Input Structures
 -------------------------------
 
-PypKa supports both the Protein Data Bank and GROMACS input format and
+PypKa supports PDB, mmCIF and GROMACS input and
 the most popular atomistic force-fields (AMBER, CHARMM & GROMOS) as
 well as experimentally determined structures. These structures are
-preprocessed using a modified version of PDB2PQR according to the
-defined :py:data:`ffinput`.
+preprocessed with Python 3 PDB2PQR and PypKa-compatible naming tables
+according to the defined :py:data:`ffinput`.
 
 
 Lipidic Systems Support

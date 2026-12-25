@@ -10,20 +10,13 @@ from pypka.constants import (
     TITRABLETAUTOMERS,
 )
 
-from pdbmender.ffconverter import mainchain_Hs, AMBER_Hs, AMBER_mainchain_Hs
-
 from pdbmender.formats import (
     new_pdb_line,
     read_gro_line,
     read_pdb_line,
-    read_pqr_line,
 )
-from pdbmender.utils import (
-    mend_pdb,
-    add_tautomers,
-    rm_cys_bridges,
-    identify_cter,
-)
+from pdbmender.utils import add_tautomers, identify_cter
+from pypka.clean.prepare import prepare_structure
 import logging
 
 logger = logging.getLogger(__name__)
@@ -152,45 +145,6 @@ def inputPDBCheck(config, filename, sites, clean_pdb):  # noqa: C901
     return chains_length, chains_res
 
 
-def get_pdb_Hs(pdbname, chains_res):
-    with open(pdbname) as f:
-        content = f.readlines()
-    for line in content:
-        if line.startswith("ATOM "):
-            (
-                aname,
-                anumb,
-                resname,
-                chain,
-                resnumb,
-                x,
-                y,
-                z,
-                _,
-                _,
-            ) = read_pqr_line(line)
-
-            if chain not in chains_res:
-                continue
-            elif (
-                chain in chains_res
-                and resnumb in chains_res[chain]
-                and resname in AMBER_Hs
-                and aname in AMBER_Hs[resname]
-                and aname not in AMBER_mainchain_Hs
-            ):
-                continue
-            elif aname[0] == "H" and aname not in ("H1", "H2", "H3"):
-                if chain not in mainchain_Hs:
-                    mainchain_Hs[chain] = {}
-                if resnumb not in mainchain_Hs[chain]:
-                    mainchain_Hs[chain][resnumb] = []
-                mainchain_Hs[chain][resnumb].append(
-                    (aname, anumb, resname, chain, x, y, z)
-                )
-    return mainchain_Hs
-
-
 def cleanPDB(  # noqa: C901
     config,
     pdb_filename,
@@ -200,6 +154,7 @@ def cleanPDB(  # noqa: C901
     automatic_sites,
     inputpqr="clean.pqr",
     outputpqr="cleaned_tau.pqr",
+    report=None,
 ):
     remove_membrane_n_rna(
         config, pdb_filename, config.pypka_params["pdb2pqr_inputfile"]
@@ -210,34 +165,32 @@ def cleanPDB(  # noqa: C901
         chains_res["_"] = chains_res[" "]
         del chains_res[" "]
 
-    logfile = "LOG_pdb2pqr"
-
-    _ = mend_pdb(
+    cys_bridges = prepare_structure(
         config.pypka_params["pdb2pqr_inputfile"],
         inputpqr,
         config.pypka_params["ff_family"],
-        config.pypka_params["ff_family"],
-        logfile=logfile,
-        hopt=config.pypka_params["pdb2pqr_h_opt"],
+        optimize=config.pypka_params["pdb2pqr_h_opt"],
+        report=report,
     )
 
-    chains_res, cys_bridges = rm_cys_bridges(chains_res, logfile)
-    for chain in cys_bridges.keys():
-        molecule = molecules[chain]
-        molecule.saveCYSBridges(cys_bridges[chain])
+    for chain, numbers in cys_bridges.items():
+        if chain in molecules:
+            molecules[chain].saveCYSBridges(numbers)
+            for number in numbers:
+                chains_res[chain].pop(number, None)
 
     if automatic_sites:
-        old_ctrs = {}
+        old_ctrs = {chain: [] for chain in chains_res}
         for chain in chains_res:
             for resnumb, resname in chains_res[chain].items():
-                old_ctrs[chain] = []
                 if isinstance(resnumb, str) and resname == "CTR":
                     old_ctrs[chain] += [int(resnumb)]
 
         new_ctrs = identify_cter(inputpqr, old_ctrs)
 
         for chain, resnumbs in new_ctrs.items():
-            for resnumb in resnumbs:
+            # identify_cter returns one match per terminal oxygen.
+            for resnumb in dict.fromkeys(resnumbs):
                 chains_res[chain][str(resnumb)] = "CTR"
                 molecules[chain].CTR += [resnumb]
                 sID = molecules[chain].addSite(resnumb + TERMINAL_OFFSET)
@@ -248,14 +201,11 @@ def cleanPDB(  # noqa: C901
         ff_out = config.pypka_params["ff_structure_out"]
         if ff_out == "gromos_cph":
             ff_out = "gromos"
-        mend_pdb(
+        prepare_structure(
             config.pypka_params["pdb2pqr_inputfile"],
             hs_pdb,
             ff_out,
-            ff_out,
-            logfile=logfile,
         )
-        get_pdb_Hs(hs_pdb, chains_res)
 
     to_exclude = NUCLEIC_ACIDS
 
@@ -278,13 +228,10 @@ def cleanPDB(  # noqa: C901
 
     tmpfiles = (
         "addhtaut_cleaned.pdb",
-        "input_clean_fixed.pdb",
-        "LOG_pdb2pqr",
         "clean.pqr",
         "cleaned.pqr",
         "cleaned_tau.pqr",
         "removed.pqr",
-        "Hs.pqr",
     )
     for filename in tmpfiles:
         if not config.debug and os.path.isfile(filename):
