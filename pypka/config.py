@@ -634,7 +634,7 @@ class DelPhiConfig(ParametersDict):
         self.precision = "single"
         self.ionicstr = 0.1
         self.bndcon = 3
-        self.maxc = 0.01
+        self.maxc = 1e-4
         self.nlit = 500
         self.nonit = 0
         self.relfac = 0.75

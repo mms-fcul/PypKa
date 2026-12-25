@@ -103,7 +103,7 @@ Poisson-Boltzmann Parameters
 
    DelPhi number of linear iterations.
    
-.. object:: convergence=0.01 (float)
+.. object:: convergence=1e-4 (float)
 
    DelPhi convergence threshold for maximum change of potential.
     
