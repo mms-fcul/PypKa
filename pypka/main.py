@@ -1,5 +1,5 @@
+import logging
 import os
-import json
 from contextlib import contextmanager, nullcontext
 from copy import deepcopy
 from itertools import combinations
@@ -17,7 +17,7 @@ from pypka.clean.checksites import (
 from pypka.clean.cleaning import cleanPDB, inputPDBCheck
 from pypka.clean.pdb_out import write_output_structure
 from pypka.concurrency import create_solver, run_pb, run_interactions
-from pypka.config import Config
+from pypka.config import Config, validate_fixed_sites
 from pypka.constants import (
     KBOLTZ,
     TITRABLETAUTOMERS,
@@ -25,11 +25,14 @@ from pypka.constants import (
     INSERTIONCODE_OFFSET,
 )
 from pypka.molecule import Molecule
+from pypka.manifest import snapshot_inputs
+from pypka.mc.energies import load_energies
 from pypka.mc.run_mc import MonteCarlo
 from pdbmender.utils import correct_insertion_codes
 
 # PDBmender still requires a process-wide working directory.
 _calculation_lock = Lock()
+logger = logging.getLogger(__name__)
 
 
 @contextmanager
@@ -104,12 +107,17 @@ class Titration:
         self.molecules = {}
         self.pKas = {}
         self.mc_steps_by_ph = {}
+        self.mc_diagnostics = {}
+        self.preprocessing_report = None
         self.isoelectric_point = None
         self.isoelectric_point_limit = None
 
         with _calculation_lock:
             sites = deepcopy(sites)
             self.config = Config(parameters, sites, debug, mp_context)
+            fixed_sites = validate_fixed_sites(fixed_sites, sites)
+            if fixed_sites:
+                sites = {chain: list(values) for chain, values in sites.items()}
             with _workspace(self.config.pypka_params, self.config.debug):
                 if (
                     self.config.pypka_params["load_mc_energies"]
@@ -119,27 +127,32 @@ class Titration:
                 else:
                     self.normal_run(sites, fixed_sites, run)
 
-            print("Results")
-            print(self)
+            if self.config.pypka_params.progress:
+                print("Results")
+                print(self)
+
+    def _progress(self, message, end="\n"):
+        if self.config.pypka_params.progress:
+            print(message, end=end)
 
     def normal_run(self, sites, fixed_sites, run):
-        print("Start Preprocessing")
+        self._progress("Start Preprocessing")
         self.preprocessing(sites, fixed_sites)
         self.processDelPhiParams()
 
         if run == "preprocess":
             return
 
-        print("Start PB Calculations")
+        self._progress("Start PB Calculations")
         self._launch_pb()
 
         if run == "PB":
             return
 
-        print("Calculating site-site interactions")
+        self._progress("Calculating site-site interactions")
         self.calcSiteInteractionsParallel()
 
-        print("Start MC", end="\r")
+        self._progress("Start MC", end="\r")
         self.run_mc()
 
         if self.config.pypka_params["f_structure_out"]:
@@ -149,53 +162,22 @@ class Titration:
             )
 
     def mc_only_run(self):
-        if self.config.pypka_params["load_mc_energies"]:
-            with open(self.config.pypka_params["load_mc_energies"]) as f:
-                energies_dict = json.load(f)
-        else:
-            energies_dict = self.config.pypka_params["load_mc_energies_dict"]
-
-        self.config.parallel_params.npossible_states = energies_dict["npossible_states"]
-        self.config.parallel_params.possible_states_g = energies_dict[
-            "possible_states_g"
-        ]
-        self.config.parallel_params.states_ddG = energies_dict["states_ddG"]
-        self.config.parallel_params.possible_states_occ = energies_dict[
-            "possible_states_occ"
-        ]
-        self.config.parallel_params.interactions = energies_dict["interactions"]
-        self.config.parallel_params.interactions_look = energies_dict[
-            "interactions_look"
-        ]
-
-        sites = {}
-        chains_res = {}
-        for site in energies_dict["all_sites"]:
-            chain = site[0]
-            resname = site[2:5]
-            resnumb = int(site[6:])
-
-            if resnumb > TERMINAL_OFFSET:
-                resnumb -= TERMINAL_OFFSET
-                resnumb = str(resnumb)
-
-            if chain not in sites:
-                sites[chain] = []
-            sites[chain].append(resnumb)
-
-            if chain not in chains_res:
-                chains_res[chain] = {}
-            chains_res[chain][resnumb] = resname
-
-        self.create_molecule(sites, {})
-        for chain, molecule in self.molecules.items():
-            molecule.loadSites(chains_res[chain])
-
-        self.config.parallel_params.all_sites = self.get_all_sites(get_list=True)
-
+        self._manifest_inputs = snapshot_inputs(self.config)
+        params = self.config.pypka_params
+        self.molecules = load_energies(self.config)
+        self.sequence = self.config.parallel_params.sequence
+        self._missing_charge_metadata = self.sequence is None
+        if self._missing_charge_metadata and (
+            params.isoelectric_point or params.f_all_prot_out
+        ):
+            raise ValueError(
+                "Saved energies lack sequence metadata required for charge and pI"
+            )
         self.run_mc()
 
     def preprocessing(self, sites, fixed_sites):  # noqa: C901
+        self._manifest_inputs = snapshot_inputs(self.config, fixed_sites)
+
         def create_tit_sites(fname, chains_res):
             for _, molecule in self.molecules.items():
                 molecule.deleteAllSites()
@@ -506,25 +488,29 @@ class Titration:
 
         results = run_pb(self.config, all_tautomers, self._solver_input, self._solver)
 
-        print("\rPB Runs Ended{:>80}".format(""))
+        self._progress("\rPB Runs Ended{:>80}".format(""))
 
         # Calculates the pKint of all tautomers
-        print("Calculating intrinsic pK values")
+        self._progress("Calculating intrinsic pK values")
         self.calcpKint(results)
 
     def run_mc(self):
 
         sites = self.get_all_sites(get_list=True)
+        self.isoelectric_point = None
+        self.isoelectric_point_limit = None
 
+        self.config.parallel_params.sequence = getattr(self, "sequence", None)
         mc = MonteCarlo(sites, self.config)
         self.mc_steps_by_ph = dict(zip(mc.pH_values, mc.steps))
+        self.mc_diagnostics = self.config.parallel_params.mc_diagnostics
         text_pks, self.tit_curve = (mc.text_pks, mc.total_tit_curve)
 
-        print("\rMC Runs Ended{:>80}\n".format(""))
+        self._progress("\rMC Runs Ended{:>80}\n".format(""))
 
         if self.config.pypka_params["isoelectric_point"]:
             self.getIsoelectricPoint()
-            if self.isoelectric_point:
+            if self.isoelectric_point is not None:
                 text_pks += "\nPredicted Isoelectric Point: {0}\n".format(
                     self.isoelectric_point
                 )
@@ -543,7 +529,9 @@ class Titration:
                 f.write(mc.text_prots)
         if self.config.pypka_params["f_all_prot_out"]:
             titration_curve = self.getTitrationCurve()
-            text_tit_curve = "\n".join(f"{pH}\t{value}" for pH, value in titration_curve.items())
+            text_tit_curve = "\n".join(
+                f"{pH}\t{value}" for pH, value in titration_curve.items()
+            )
             with open(self.config.pypka_params["f_all_prot_out"], "w") as f:
                 f.write(text_tit_curve)
         if self.config.pypka_params["coupled_sites_output"]:
@@ -553,13 +541,32 @@ class Titration:
     def getTotalProtonationCurve(self):
         return self.tit_curve
 
+    @property
+    def results(self):
+        """Return an independent snapshot of the completed titration."""
+        from pypka.results import TitrationResults
+
+        return TitrationResults.from_titration(self)
+
+    def to_dict(self):
+        return self.results.to_dict()
+
+    def to_json(self, path=None):
+        return self.results.to_json(path)
+
+    def to_csv(self, path=None):
+        return self.results.to_csv(path)
+
     def getTitrationCurve(self):
+        if getattr(self, "_missing_charge_metadata", False):
+            raise ValueError(
+                "Saved energies lack sequence metadata required for charge and pI"
+            )
         if self.config.pypka_params["sites"] != "all":
-            warn_message = (
+            raise ValueError(
                 "The titration curve weighted by charges can only be calculated "
                 "when titrating all sites."
             )
-            raise Exception(warn_message)
 
         sites = self.get_all_sites(get_list=True)
         nsites = len(sites)
@@ -578,56 +585,40 @@ class Titration:
         return titration_curve
 
     def getIsoelectricPoint(self):
-        def calc_isoelectric_point():
-            # anionic_aas = ("ASP", "GLU", "CYS", "TYR", "CTR")
-            # cationic_aas = ("LYS", "ARG", "HIS", "NTR")
+        if self.isoelectric_point is not None:
+            return self.isoelectric_point
 
-            titration_curve = list(self.getTitrationCurve().items())
-            i = 0
-            pH, prot = titration_curve[i]
-            while prot > 0.0 and i < len(titration_curve) - 1:
-                i += 1
-                pH, prot = titration_curve[i]
-
-            if i in [0, len(titration_curve) - 1]:
-                charge = round(prot, 2)
-                warn_message = (
-                    "Not enough points to interpolate the Isoelectric Point\n"
-                    "Lowest pH value: {0}\t"
-                    "Charge: {1}".format(pH, charge)
+        curve = sorted(self.getTitrationCurve().items())
+        if not curve:
+            raise ValueError("Cannot determine pI without charge samples")
+        for i, (pH, charge) in enumerate(curve):
+            if charge == 0:
+                self.isoelectric_point = float(pH)
+                return self.isoelectric_point
+            if charge < 0:
+                if i == 0:
+                    break
+                previous_pH, previous_charge = curve[i - 1]
+                self.isoelectric_point = pH - charge * (previous_pH - pH) / (
+                    previous_charge - charge
                 )
-                print(warn_message)
-                limit = "-" if i == 0 else "+"
-                return pH, limit, charge
-            else:
-                last_pH, last_prot = titration_curve[i - 1]
+                return self.isoelectric_point
 
-                isoelectric_point = pH - (prot * (last_pH - pH)) / (last_prot - prot)
-                return isoelectric_point
-
-        if not self.isoelectric_point:
-            result = calc_isoelectric_point()
-            if isinstance(result, tuple):
-                self.isoelectric_point_limit = result
-            else:
-                self.isoelectric_point = result
-        else:
-            result = self.isoelectric_point
-
-        return result
+        limit = "-" if charge < 0 else "+"
+        self.isoelectric_point_limit = (pH, limit, round(charge, 2))
+        logger.warning(
+            "Not enough points to interpolate the Isoelectric Point\n"
+            f"Boundary pH value: {pH}\tCharge: {round(charge, 2)}"
+        )
+        return self.isoelectric_point_limit
 
     def __iter__(self):
-        self.itersites = self.get_all_sites(get_list=True)
-        self.iternumb = -1
-        self.itermax = len(self.itersites)
-        return self
+        return iter(self.get_all_sites(get_list=True))
 
     def __next__(self):
-        self.iternumb += 1
-        if self.iternumb < self.itermax:
-            return self.itersites[self.iternumb]
-        else:
-            raise StopIteration
+        if not hasattr(self, "_site_iterator"):
+            self._site_iterator = iter(self)
+        return next(self._site_iterator)
 
     def getParameters(self):
         """Get the parameters used in the calculations."""
@@ -666,15 +657,15 @@ class Titration:
         for chain in sites.keys():
             for site in sites[chain]:
                 pk = site.pK
-                if pk and str_format == "print":
+                if pk is not None and str_format == "print":
                     pk = "{:.2f}".format(round(pk, 2))
-                elif not pk:
+                elif pk is None:
                     pk = "Not In Range"
                 output += "\n{0:>4} {1:>6}    {2:3}    {3:>5}".format(
                     chain, site.getResNumber(correct_icode=True), site.res_name, pk
                 )
 
-        if self.isoelectric_point:
+        if self.isoelectric_point is not None:
             output += "\n\nPredicted Isoelectric Point: {0}\n".format(
                 self.isoelectric_point
             )
