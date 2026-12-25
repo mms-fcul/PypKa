@@ -499,6 +499,34 @@ def test_workspace_cleanup_after_failure(tmp_path, monkeypatch):
     assert not workspaces[0].exists()
 
 
+def test_nlit_fine_only_applies_to_the_finest_runs(tmp_path):
+    from unittest.mock import Mock
+
+    from pypka.config import DelPhiConfig
+    from pypka.pb_backends.delphi import DelPhiBackend
+
+    params = DelPhiConfig()
+    assert params["nlit"] == params["nlit_fine"] == 500
+    params["nlit"] = 300
+    params["nlit_fine"] = 700
+    backend = DelPhiBackend(SimpleNamespace(delphi_params=params, debug=False))
+
+    molecule = Mock()
+    (tmp_path / "LOG_site").touch()
+    backend.solve_titrating_molecule(
+        molecule, [0, 0, 0], "site", str(tmp_path / "LOG_site")
+    )
+    stages = molecule.runFocusing.call_args.kwargs["params"]
+    assert [stage["nlit"] for stage in stages] == [300, 700]
+
+    molecule = Mock()
+    (tmp_path / "LOG_model").touch()
+    backend.solve_model_compound(
+        molecule, [0, 0, 0], "model", str(tmp_path / "LOG_model")
+    )
+    assert molecule.runDelPhi.call_args.kwargs["nlit"] == 700
+
+
 def test_ngpb_lite_rejects_periodic_boundaries():
     from pypka.config import DelPhiConfig
 
