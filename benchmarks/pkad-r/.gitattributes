@@ -1,3 +1,0 @@
-# Input hashes include LF line endings and the blank PDB charge columns.
-inputs/*.pdb text eol=lf whitespace=-blank-at-eol linguist-generated=true
-*.csv text eol=lf

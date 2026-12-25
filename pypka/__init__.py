@@ -6,6 +6,5 @@ from .main import Titration, getTitrableSites
 from .tautomer import Tautomer
 from .molecule import Molecule
 from .titsite import Titsite
-from .site_id import SiteID
 
-__all__ = ["Titration", "getTitrableSites", "Tautomer", "Molecule", "Titsite", "SiteID"]
+__all__ = ["Titration", "getTitrableSites", "Tautomer", "Molecule", "Titsite"]

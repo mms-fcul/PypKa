@@ -1,34 +1,8 @@
 import argparse
 import os
-import re
 
-from pypka.config import SITE_PARAMETER, validate_fixed_sites, validate_sites
 from pypka.main import Titration
 from pypka import __version__
-
-
-def _parse_fixed_sites(text):
-    """Read decimal residue/state pairs, allowing quoted terminal identifiers."""
-    if not text.startswith("{") or not text.endswith("}"):
-        raise ValueError("fixed_sites must be a dictionary")
-    body = text[1:-1].strip()
-    states = {}
-    if not body:
-        return states
-    for entry in body.removesuffix(",").split(","):
-        match = re.fullmatch(
-            r"""\s*(?:(-?\d+)|(['"])(-?\d+[NC]?)\2)\s*:\s*(\d+)\s*""", entry
-        )
-        if not match:
-            raise ValueError(f"Invalid fixed_sites entry {entry!r}")
-        number, _, quoted, state = match.groups()
-        key = number or quoted
-        if key[-1] not in "NC":
-            key = int(key)
-        if key in states:
-            raise ValueError(f"Duplicate fixed_sites identifier {key}")
-        states[key] = int(state)
-    return states
 
 
 def read_settings(filename):  # noqa: C901
@@ -43,54 +17,66 @@ def read_settings(filename):  # noqa: C901
         check is later performed for each declared input value.
     All parameter names not recognizable are reported as a warning.
     """
-    parameters = {"lipid_definition": {}}
+    parameters = {}
+    parameters["lipid_definition"] = {}
+    with open(filename) as f:
+        nline = 0
+        for line in f:
+            nline += 1
+            line = line.strip()
+            if line and line[0] != "#":
+                no_comments = line.split("#")[0]
+                parts = no_comments.split("=")
+                param_name = parts[0].strip()
+                param_value = "=".join(parts[1:]).strip()
+                if "lipid_definition" in param_name:
+                    parts = param_value.split(":")
+                    old_name = parts[0]
+                    new_name = parts[1]
+                    parameters["lipid_definition"][old_name] = new_name
+                elif len(parts) != 2 or not param_name or not param_value:
+                    raise IOError(
+                        "Incorrect format in line {0} of file {1}: "
+                        "\n{1}#{0}: {2}".format(nline, filename, line)
+                    )
+                else:
+                    parameters[param_name] = param_value
+    # Search for all titrable sites in different chains
     sites = {}
     fixed_sites = {}
-    with open(filename) as f:
-        for nline, line in enumerate(f, 1):
-            line = line.partition("#")[0].strip()
-            if not line:
-                continue
-            location = f"{filename}:{nline}"
-            parts = [value.strip() for value in line.split("=")]
-            if len(parts) != 2 or not all(parts):
-                raise IOError(f"Incorrect format in {location}: {line}")
-            name, value = parts
-            if name == "lipid_definition" or name.startswith("lipid_definition_"):
-                names = [part.strip() for part in value.split(":")]
-                if len(names) != 2 or not all(names):
-                    raise ValueError(f"{location}: invalid lipid_definition")
-                old, new = names
-                if old in parameters["lipid_definition"]:
-                    raise ValueError(
-                        f"{location}: duplicate lipid_definition for {old}"
-                    )
-                parameters["lipid_definition"][old] = new
-                continue
-            if name in parameters:
-                raise ValueError(f"{location}: duplicate parameter {name}")
-            parameters[name] = value
-            match = SITE_PARAMETER.fullmatch(name)
-            if match:
-                kind, chain = match.groups()
-                chain = chain or " "
-                if kind == "sites":
-                    sites[chain] = [item.strip() for item in value.split(",")]
-                else:
-                    try:
-                        fixed_sites[chain] = _parse_fixed_sites(value)
-                    except ValueError as error:
-                        raise ValueError(f"{location}: {error}") from error
+    for param_name in parameters:
+        if "_" in param_name:
+            chain = param_name.split("_")[-1]
+        else:
+            chain = " "
+        if param_name.startswith("site"):
+            sites_str = parameters[param_name]
+            chain_sites = [i.strip() for i in sites_str.split(",")]
+            sites[chain] = chain_sites
+        elif param_name.startswith("fixed_site"):
+            fixed_sites_str = parameters[param_name]
+            fixed_sites[chain] = eval(fixed_sites_str)
 
-    if not sites:
-        raise ValueError('Missing mandatory "sites" parameter')
-    if " " in sites and len(sites) != 1:
-        raise ValueError("Cannot combine sites and sites_X parameters")
-    if sites == {" ": ["all"]}:
+    if " " in sites and sites[" "] == ["all"]:
+        if len(sites) != 1:
+            raise Exception(
+                '"sites" parameter is incorrectly defined.\n '
+                'Incompatible parameters: "sites" and the multi-chain nomenclature '
+                '"sites_X" where X is the chain'
+                "Please choose one of the two ways to define titratble sites.\n"
+                "Automatic Example: sites = all\n"
+                "Residues NTR, 1, 5 and 8 in chain A \nExample: sites_A = 1N, 1, 5, 8"
+            )
         sites = "all"
 
-    validate_sites(sites)
-    return sites, validate_fixed_sites(fixed_sites, sites), parameters
+    if not sites:
+        raise Exception(
+            'Missing mandatory "sites" parameter\n'
+            "Titratate all sites: sites = all\n"
+            "Titrate all sites only from chain A: sites_A = all"
+        )
+
+    return sites, fixed_sites, parameters
 
 
 def check_cli_args():
@@ -123,13 +109,7 @@ python3 pypka.py params.dat --debug""",
         action="store_true",
     )
 
-    parser.add_argument(
-        "--strict", action="store_true", help="reject unknown parameters"
-    )
     parser.add_argument("--version", action="version", version=__version__)
-    parser.add_argument(
-        "--quiet", action="store_true", help="suppress progress and result summaries"
-    )
 
     args = parser.parse_args()
 
@@ -139,10 +119,6 @@ python3 pypka.py params.dat --debug""",
 
     # Read Settings File
     sites, fixed_sites, parameters = read_settings(args.settings)
-    if args.strict:
-        parameters["strict"] = True
-    if args.quiet:
-        parameters["progress"] = False
 
     return sites, fixed_sites, parameters, args.debug
 
@@ -151,6 +127,5 @@ def CLI():
     # Read command line arguments
     sites, fixed_sites, parameters, debug = check_cli_args()
 
-    run = Titration(parameters, sites=sites, fixed_sites=fixed_sites, debug=debug)
-    if run.config.pypka_params.progress:
-        print("CLI exited successfully")
+    Titration(parameters, sites=sites, fixed_sites=fixed_sites, debug=debug)
+    print("CLI exited successfully")

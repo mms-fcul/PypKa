@@ -1,197 +1,103 @@
-import logging
 import os
-import re
-from copy import deepcopy
-from decimal import Decimal
-from math import ceil, isfinite
-from multiprocessing import get_context
+from copy import copy
 from pprint import pformat
-
+import logging
+from decimal import Decimal
+from math import ceil
 from psutil import cpu_count
 
-from pypka.constants import IGNORED_PARAMS, MANDATORY_PARAMS, TITRABLETAUTOMERS
-from pypka.site_id import SiteID
+from pypka.constants import IGNORED_PARAMS, MANDATORY_PARAMS
 
 logger = logging.getLogger(__name__)
 
 
-SITE_PARAMETER = re.compile(r"(fixed_sites|sites)(?:_(\S))?")
-
-
-def validate_sites(sites):
-    if sites == "all":
-        return
-    if not isinstance(sites, dict) or not sites:
-        raise ValueError("sites must be 'all' or a nonempty chain dictionary")
-    automatic = set()
-    for chain, values in sites.items():
-        if not isinstance(chain, str) or len(chain) != 1:
-            raise ValueError(f"Invalid sites chain {chain!r}")
-        if not isinstance(values, (tuple, list)) or not values:
-            raise ValueError(f"Expected a nonempty site list for chain {chain!r}")
-        automatic.add("all" in values)
-        if "all" in values:
-            if len(values) != 1:
-                raise ValueError("Cannot combine 'all' with other sites")
-        elif len({SiteID.from_legacy(chain, value) for value in values}) != len(values):
-            raise ValueError(f"Duplicate site in chain {chain!r}")
-    if len(automatic) > 1:
-        raise ValueError("Cannot mix automatic and explicit sites across chains")
-
-
-def validate_fixed_sites(fixed_sites, sites):  # noqa: C901
-    """Normalize residue numbers without losing terminal N/C identifiers."""
-    if fixed_sites is None:
-        return {}
-    if not isinstance(fixed_sites, dict):
-        raise ValueError("fixed_sites must be a chain dictionary")
-    normalized = {}
-    for chain, states in fixed_sites.items():
-        if (
-            not isinstance(chain, str)
-            or len(chain) != 1
-            or not isinstance(states, dict)
-        ):
-            raise ValueError(f"Invalid fixed_sites dictionary for chain {chain!r}")
-        if not states:
-            continue
-        if sites == "all" or any("all" in values for values in sites.values()):
-            raise ValueError("fixed_sites requires explicit sites")
-        active = {SiteID.from_legacy(chain, value) for value in sites.get(chain, [])}
-        normalized[chain] = {}
-        for key, state in states.items():
-            identifier = SiteID.from_legacy(chain, key)
-            if identifier.insertion_code:
-                raise ValueError(f"Unsupported insertion code in fixed_sites: {key!r}")
-            site = (
-                identifier.to_legacy()
-                if identifier.terminal
-                else identifier.residue_number
-            )
-            if identifier in active or site in normalized[chain]:
-                raise ValueError(f"Duplicate or conflicting fixed_sites entry {site!r}")
-            maximum = TITRABLETAUTOMERS.get(
-                identifier.terminal, max(TITRABLETAUTOMERS.values())
-            )
-            if type(state) is not int or not 0 <= state <= maximum:
-                raise ValueError(f"Invalid fixed_sites state {state!r} for site {site}")
-            normalized[chain][site] = state
-    if normalized:
-        for chain in sites:
-            normalized.setdefault(chain, {})
-    return normalized
-
-
 class Config:
-    """Calculation-owned settings and serializable state shared by its models."""
+    @classmethod
+    def storeParams(cls, titration_obj, debug, parameters, sites):
+        cls.debug = debug
+        cls.titration = titration_obj
+        cls.pypka_params = PypKaConfig(sites)
+        cls.delphi_params = DelPhiConfig()
+        cls.mc_params = MCConfig()
+        cls.parallel_params = ParallelConfig()
 
-    def __init__(self, parameters, sites, debug=False, mp_context=None):
-        self.mp_context = get_context("spawn") if mp_context is None else mp_context
-        self.pypka_params = PypKaConfig(sites)
-        self.pypka_params["debug"] = debug
-        self.delphi_params = DelPhiConfig()
-        self.mc_params = MCConfig()
-        self.parallel_params = ParallelConfig()
-        self.filter_params(deepcopy(parameters))
+        cls.filter_params(parameters)
 
-    @property
-    def debug(self):
-        return self.pypka_params.debug
+        return cls.pypka_params, cls.delphi_params, cls.mc_params, cls.parallel_params
 
-    def getConfigObj(self, name):
-        if name in self.pypka_params:
-            return self.pypka_params
-        elif name in self.delphi_params:
-            return self.delphi_params
-        elif name in self.mc_params:
-            return self.mc_params
+    @classmethod
+    def loadParams(cls, parameters):
+        pypka_params, delphi_params, mc_params, parallel_params = parameters
+        cls.pypka_params = pypka_params
+        cls.delphi_params = delphi_params
+        cls.mc_params = mc_params
+        cls.parallel_params = parallel_params
+
+    @classmethod
+    def getConfigObj(cls, name):
+        if name in cls.__dict__:
+            return cls.__dict__
+        elif name in cls.pypka_params:
+            return cls.pypka_params
+        elif name in cls.delphi_params:
+            return cls.delphi_params
+        elif name in cls.mc_params:
+            return cls.mc_params
         else:
             return None
 
-    def filter_params(self, parameters):  # noqa: C901
+    @classmethod
+    def filter_params(cls, parameters):
         """Checks the validity of the input parameters
 
         Args:
             parameters (dict): input parameters
         """
-        strict = self.pypka_params.check_param_type(
-            "strict", parameters.get("strict", False), bool
-        )
-        seen = {}
+        # Define all parameters
         for param_name, param_value in parameters.items():
-            if not isinstance(param_name, str):
-                raise ValueError(f"Expected a parameter name, got {param_name!r}")
             if (
-                SITE_PARAMETER.fullmatch(param_name)
-                or param_name == "strict"
+                param_name.startswith("sites")
+                or param_name.startswith("fixed_sites")
                 or param_name in IGNORED_PARAMS
             ):
                 continue
-            config_obj = self.getConfigObj(param_name)
-            canonical = self.pypka_params.convert_param_name(param_name)
-            if config_obj and canonical in config_obj.input_type:
-                if canonical in seen:
-                    raise ValueError(
-                        f"Conflicting parameters {seen[canonical]} and {param_name}"
-                    )
-                seen[canonical] = param_name
-                if canonical == "box":
-                    param_value = self.pypka_params.parse_box(param_value)
+            config_obj = cls.getConfigObj(param_name)
+            if config_obj:
                 config_obj[param_name] = param_value
             else:
                 info = "{} is not a valid parameter.".format(param_name)
-                if strict:
-                    raise ValueError(info)
                 logger.warning(info)
-
-        if "pH" in parameters and {"pHmin", "pHmax"} & seen.keys():
-            raise ValueError("Cannot combine pH with pHmin or pHmax")
-        if (
-            "structure_output" in seen
-            and {"f_structure_out", "f_structure_out_pH", "ff_structure_out"}
-            & seen.keys()
-        ):
-            raise ValueError("Conflicting structure_output parameters")
-        if "load_mc_energies" in seen and "load_mc_energies_dict" in seen:
-            raise ValueError(
-                "Cannot combine load_mc_energies and load_mc_energies_dict"
-            )
 
         # Check if mandatory parameters were defined
         for param_name in MANDATORY_PARAMS:
-            config_obj = self.getConfigObj(param_name)
+            config_obj = cls.getConfigObj(param_name)
             if not (config_obj and config_obj[param_name] is not None):
                 raise IOError(
                     'Required input parameter "{0}" '
                     "is not defined.".format(param_name)
                 )
 
-        validate_sites(self.pypka_params.sites)
-        self.pypka_params.set_structure_extension()
-        self.pypka_params.set_ncpus()
-        self.pypka_params.set_radii_charges_paths()
-        self.pypka_params.readTermini()
+        cls.pypka_params.set_structure_extension()
+        cls.pypka_params.set_ncpus()
+        cls.pypka_params.set_radii_charges_paths()
+        cls.pypka_params.readTermini()
 
-        self.mc_params.set_pH_values(parameters)
+        cls.mc_params.set_pH_values(parameters)
 
-        if self.pypka_params["structure_output"]:
-            self.pypka_params.set_structure_output(self.mc_params["pH_values"])
-        self.pypka_params.validate_output_paths()
+        if cls.pypka_params["structure_output"]:
+            cls.pypka_params.set_structure_output(cls.mc_params["pH_values"])
 
-        if (
-            self.pypka_params["isoelectric_point"]
-            and self.pypka_params["sites"] != "all"
-        ):
+        if cls.pypka_params["isoelectric_point"] and cls.pypka_params["sites"] != "all":
             warn_message = (
                 "The isoelectric point can only be calculated when titrating all sites."
             )
-            raise ValueError(warn_message)
+            raise Exception(warn_message)
 
-        if self.delphi_params["pbc_dim"] == 2:
-            self.delphi_params.set_nonlinear_params(self.pypka_params, parameters)
+        if cls.delphi_params["pbc_dim"] == 2:
+            cls.delphi_params.set_nonlinear_params(cls.pypka_params, parameters)
 
         if "lipid_definition" in parameters:
-            self.pypka_params.define_lipids(parameters["lipid_definition"])
+            cls.pypka_params.define_lipids(parameters["lipid_definition"])
 
 
 class ParametersDict:
@@ -231,38 +137,22 @@ class ParametersDict:
         Returns:
             param_type: param_value is returned with the type param_type
         """
-        if param_type is bool:
-            if isinstance(param_value, bool):
-                return param_value
-            if isinstance(param_value, str):
-                token = param_value.strip().lower()
-                if token in ("false", "no", "true", "yes"):
-                    return token in ("true", "yes")
-            raise ValueError(
-                f'Input parameter "{param_name}" must be a boolean (true/false or yes/no)'
-            )
+        if param_type is bool and not isinstance(param_value, bool):
+            param_value = param_value.lower()
+            if param_value in ("false", "no"):
+                param_value = False
+            elif param_value in ("true", "yes"):
+                param_value = True
 
-        try:
-            if param_type in (int, float) and isinstance(param_value, bool):
-                raise ValueError
-            value = (
-                param_value
-                if isinstance(param_value, param_type)
-                else param_type(param_value)
-            )
-            if (
-                param_type is int
-                and not isinstance(param_value, str)
-                and value != param_value
-            ):
-                raise ValueError
-        except (ValueError, TypeError, OverflowError) as error:
-            raise ValueError(
-                f'Input parameter "{param_name}" is not {param_type}\n {msg}'
-            ) from error
-        if param_type is float and not isfinite(value):
-            raise ValueError(f'Input parameter "{param_name}" must be finite')
-        return value
+        if not isinstance(param_value, param_type):
+            try:
+                param_value = param_type(param_value)
+            except ValueError:
+                raise ValueError(
+                    'Input parameter "{0}" is not {1}\n '
+                    "{2}".format(param_name, param_type, msg)
+                )
+        return param_value
 
     def check_conditions(self, param_name, param_value):
         if param_name in self.input_type:
@@ -343,7 +233,6 @@ class PypKaConfig(ParametersDict):
         self.tmpsites = {}
         self.pid = os.getpid()
         self.debug = False
-        self.progress = True
         self.ncpus = None
         self.temp = 298
 
@@ -404,7 +293,6 @@ class PypKaConfig(ParametersDict):
         }
         self.input_type = {
             "debug": bool,
-            "progress": bool,
             "ncpus": int,
             "temp": float,
             "f_in": str,
@@ -439,55 +327,6 @@ class PypKaConfig(ParametersDict):
             "sts": str,
         }
 
-    def check_conditions(self, param_name, param_value):
-        value = super().check_conditions(param_name, param_value)
-        if param_name == "ncpus" and value != -1 and value < 1:
-            raise ValueError("ncpus must be -1 or a positive integer")
-        if param_name == "cutoff" and value != -1 and value <= 0:
-            raise ValueError("cutoff must be -1 or positive")
-        if param_name == "slice" and not 0 < value <= 0.5:
-            raise ValueError("slice must be in (0, 0.5]")
-        return value
-
-    def parse_box(self, dimensions):
-        if isinstance(dimensions, str):
-            dimensions = dimensions.split(",")
-        if not isinstance(dimensions, (tuple, list)) or len(dimensions) != 3:
-            raise ValueError("box requires three dimensions")
-        lengths = [self.check_param_type("box", length, float) for length in dimensions]
-        if min(lengths) <= 0:
-            raise ValueError("box dimensions must be positive")
-        return lengths
-
-    def validate_output_paths(self):
-        sources = ("f_in", "f_crg", "f_siz", "load_mc_energies")
-        outputs = (
-            "f_out",
-            "f_prot_out",
-            "f_all_prot_out",
-            "f_structure_out",
-            "coupled_sites_output",
-            "save_pdb",
-            "save_mc_energies",
-        )
-        paths = {}
-        for name in sources + outputs:
-            if not self[name]:
-                continue
-            path = os.path.realpath(self[name])
-            if name in outputs:
-                for other, previous in paths.items():
-                    if path == previous or (
-                        os.path.exists(path)
-                        and os.path.exists(previous)
-                        and os.path.samefile(path, previous)
-                    ):
-                        kind = "input" if other in sources else "output"
-                        raise ValueError(
-                            f"{name} would overwrite {kind} {other}: {path}"
-                        )
-            paths[name] = path
-
     def set_structure_extension(self):
         structure = self["structure"]
         f_in_parts = structure.split(".")
@@ -498,7 +337,7 @@ class PypKaConfig(ParametersDict):
             )
 
         extension = f_in_parts[-1].lower().replace("pqr", "pdb")
-        if extension not in ("gro", "pdb", "cif", "mmcif"):
+        if extension not in ("gro", "pdb"):
             raise ValueError(
                 'Input parameter "structure" is not a string containing a valid file extension.\n '
                 "Ex: structure.pdb or structure.gro or structure.pqr"
@@ -512,7 +351,9 @@ class PypKaConfig(ParametersDict):
     def set_ncpus(self):
         ncpus = self["ncpus"]
         if ncpus == -1:
-            self["ncpus"] = cpu_count(logical=False) or 1
+            self["ncpus"] = cpu_count(logical=False)
+        elif ncpus < 1:
+            self["ncpus"] = 1
 
     def set_radii_charges_paths(self):
         self.ffs_dir = os.path.abspath(self.ffs_dir)
@@ -522,7 +363,7 @@ class PypKaConfig(ParametersDict):
         if not self["f_siz"]:
             self["f_siz"] = "{}/DataBaseT.siz".format(file_path)
 
-        ffID = self["ffID"].lower()
+        ffID = Config.pypka_params["ffID"].lower()
         if "g54a7" in ffID:
             self["ff_family"] = "GROMOS"
         elif "charmm36m" in ffID:
@@ -561,8 +402,6 @@ class PypKaConfig(ParametersDict):
             )
 
         outfilename = structure_output[0].strip("()\"' ")
-        if not outfilename:
-            raise ValueError("structure_output requires a nonempty filename")
         pH = structure_output[1].strip("()\"' ")
         ff_out = structure_output[2].strip("()\"' ").lower()
 
@@ -613,7 +452,12 @@ class DelPhiConfig(ParametersDict):
 
         self.name = "DelPhi"
         self.not_to_print = [
-            "reference_charges",
+            "p_atpos",
+            "p_rad3",
+            "p_chrgv4",
+            "atinf",
+            "p_iatmed",
+            "delphimol",
             "input_type",
             "input_special_conditions",
             "lookup_atoms",
@@ -648,7 +492,12 @@ class DelPhiConfig(ParametersDict):
         # 4 msms
         self.nanoshaper = -1
 
-        self.reference_charges = None
+        self.p_atpos = None
+        self.p_rad3 = None
+        self.p_chrgv4 = None
+        self.atinf = None
+        self.p_iatmed = None
+        self.delphimol = None
 
         self.input_type = {
             "perfil": float,
@@ -688,20 +537,6 @@ class DelPhiConfig(ParametersDict):
             "nanoshaper": (0, 1, 2, 3, 4, -1),
         }
 
-    def check_conditions(self, param_name, param_value):
-        value = super().check_conditions(param_name, param_value)
-        if param_name == "gsize" and (value < 3 or value % 2 == 0):
-            raise ValueError("gsize must be an odd integer of at least 3")
-        if param_name == "nonit" and value < 0:
-            raise ValueError("nonit cannot be negative")
-        if param_name == "perfil" and value > 1:
-            raise ValueError("grid_fill (perfil) cannot exceed 1")
-        if param_name == "relfac" and not 0 <= value <= 1:
-            raise ValueError("relfac must be in [0, 1]")
-        if param_name == "relpar" and not 0 <= value <= 2:
-            raise ValueError("relpar must be in [0, 2]")
-        return value
-
     def set_nonlinear_params(self, pypka_config, input_params):
         if self["relfac"] != 0.2 and "relfac" not in input_params:
             self["relfac"] = 0.2
@@ -710,23 +545,27 @@ class DelPhiConfig(ParametersDict):
         if pypka_config["cutoff"] == -1 and "cutoff" not in input_params:
             pypka_config["cutoff"] = 5
 
-    def redefineScale(self, box):
-        scaleP = (self["gsize"] - 1) / box[0]
+    def redefineScale(self):
+        scaleP = (self["gsize"] - 1) / (Config.pypka_params["box"][0])
         scaleM = int(4 / scaleP + 0.5) * scaleP
 
         self["scaleP"] = scaleP
         self["scaleM"] = scaleM
 
+    def store_run_params(self, delphimol):
+        if delphimol != "reload":
+            self.delphimol = delphimol
+        else:
+            delphimol = self.delphimol
+        self.p_atpos = copy(delphimol.get_atpos())
+        self.p_rad3 = copy(delphimol.get_rad3())
+        self.p_chrgv4 = copy(delphimol.get_chrgv4())
+        self.atinf = copy(delphimol.get_atinf())
+        self.p_iatmed = copy(delphimol.get_iatmed())
+
 
 class MCConfig(ParametersDict):
     """Monte Carlo configuration parameters"""
-
-    convergence_targets = {
-        "disabled": None,
-        "conservative": 0.003,
-        "balanced": 0.004,
-        "fast": 0.005,
-    }
 
     def __init__(self):
         super().__init__()
@@ -739,7 +578,6 @@ class MCConfig(ParametersDict):
         self.seed = 1234567
         self.couple_min = 2.0
         self.mcsteps = 200000
-        self.mc_convergence = "balanced"
         self.eqsteps = 1000
 
         self.pH_values = []
@@ -747,7 +585,6 @@ class MCConfig(ParametersDict):
         self.input_special_conditions = {
             "pHstep": ">0",
             "mcsteps": ">0",
-            "mc_convergence": tuple(self.convergence_targets),
             "eqsteps": ">0",
         }
         self.input_type = {
@@ -757,33 +594,11 @@ class MCConfig(ParametersDict):
             "seed": int,
             "couple_min": float,
             "mcsteps": int,
-            "mc_convergence": str,
             "eqsteps": int,
         }
 
-    def check_conditions(self, param_name, param_value):
-        if param_name == "mc_convergence":
-            value = str(param_value).strip().lower()
-            for mode, target in self.convergence_targets.items():
-                if target is not None and value == str(target):
-                    return mode
-            param_value = value
-        value = super().check_conditions(param_name, param_value)
-        if param_name == "couple_min" and value < 0:
-            raise ValueError("couple_min cannot be negative")
-        if (
-            param_name in ("seed", "mcsteps", "eqsteps")
-            and not -(2**31) <= value < 2**31
-        ):
-            raise ValueError(f"{param_name} must fit a signed 32-bit integer")
-        return value
-
-    @property
-    def mc_target(self):
-        return self.convergence_targets[self.mc_convergence]
-
     def set_pH_values(self, parameters):
-        pH = str(parameters.get("pH", f"{self.pHmin},{self.pHmax}")).strip()
+        pH = str(parameters.get("pH", f"{self.pHmin},{self.pHmax}"))
 
         pH_error_info = (
             "pH can be a single value or a range. "
@@ -793,8 +608,8 @@ class MCConfig(ParametersDict):
         )
 
         pH_parts = pH.split(",")
-        if len(pH_parts) == 1:
-            pH_parts = re.split(r"(?<=[\d.])\s*-\s*", pH, maxsplit=1)
+        if len(pH_parts) == 1 and "-" in pH[1:]:
+            pH_parts = pH.split("-")
         if len(pH_parts) == 2:
             self.pHmin = self.check_param_type("pHmin", pH_parts[0], float)
             self.pHmax = self.check_param_type("pHmax", pH_parts[1], float)
@@ -809,11 +624,7 @@ class MCConfig(ParametersDict):
             start = Decimal(str(self.pHmin))
             step = Decimal(str(self.pHstep))
             intervals = ceil((Decimal(str(self.pHmax)) - start) / step)
-            if intervals >= 1_000_000:
-                raise ValueError("pH range and pHstep exceed one million grid points")
             self.pH_values = [float(start + i * step) for i in range(intervals + 1)]
-            if not isfinite(self.pH_values[-1]):
-                raise ValueError("pH grid must contain finite values")
             self.pHmax = self.pH_values[-1]
         elif len(pH_parts) == 1:
             pH = self.check_param_type("pH", pH, float)
@@ -829,6 +640,12 @@ class MCConfig(ParametersDict):
 
 class ParallelConfig:
     def __init__(self):
+        self.njobs = None
+        self.pb_time = None
+        self.total_jobs = None
+
+        self.all_tautomers_order = None
+        self.site_interactions = None
         self.interactions_look = None
         self.all_sites = None
 
