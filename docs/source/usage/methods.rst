@@ -14,7 +14,14 @@ Main Methods
 
 .. py:class:: Titration
 
-	Main pypka class
+	Each calculation owns its configuration and results. Call
+	``getParameters()`` and ``getParametersDict()`` on the instance.
+	The optional keyword-only ``mp_context`` argument accepts a context
+	from ``multiprocessing.get_context()``, for example
+	``multiprocessing.get_context("forkserver")`` where available.
+	The default is ``spawn`` and does not change the application's global
+	start method. This argument applies only to DelPhi. The interaction
+	and Monte Carlo kernels use threads rather than child processes.
 
 	.. py:method:: getAverageProt(self, site, pH)
         
@@ -54,5 +61,5 @@ Main Methods
 
 		Get the parameters used in the calculations
 
-		:returns: Current state of DelPhi parameters
+		:returns: PypKa, DelPhi and Monte Carlo parameters for this calculation
 		:rtype: string

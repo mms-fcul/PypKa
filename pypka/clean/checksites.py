@@ -1,5 +1,4 @@
 from copy import copy
-from pypka.config import Config
 from pypka.constants import (
     TERMINAL_OFFSET,
     PROTEIN_RESIDUES,
@@ -30,12 +29,12 @@ def addSiteAndTautomers(molecule, resnumb, resname, termini_resname=None):
     molecule.addTautomers(sID, ntautomers, resname, termini_resname=termini_resname)
 
 
-def check_CYS_bridge(res_atoms, resnumb):
-    if Config.pypka_params["ff_family"] == "GROMOS":
+def check_CYS_bridge(config, res_atoms, resnumb):
+    if config.pypka_params["ff_family"] == "GROMOS":
         CYS_atoms = ["N", "CA", "CB", "SG", "C", "O", "H"]
-    elif Config.pypka_params["ff_family"] == "CHARMM":
+    elif config.pypka_params["ff_family"] == "CHARMM":
         CYS_atoms = ["N", "CA", "CB", "SG", "C", "O", "HN", "HA", "HB1", "HB2"]
-    elif Config.pypka_params["ff_family"] == "AMBER":
+    elif config.pypka_params["ff_family"] == "AMBER":
         CYS_atoms = ["N", "CA", "CB", "SG", "C", "O", "H", "HA", "HB1", "HB2"]
 
     if set(res_atoms).issubset(CYS_atoms) and set(CYS_atoms).issubset(res_atoms):
@@ -46,7 +45,7 @@ def check_CYS_bridge(res_atoms, resnumb):
         return False
 
 
-def check_site(molecule, resnumb, sites, resname, cur_atoms, ter=None):  # noqa: C901
+def check_site(config, molecule, resnumb, sites, resname, cur_atoms, ter=None):  # noqa: C901
     # Corrects weird tautomer residue names like GL4
     if resname not in PROTEIN_RESIDUES:
         for res in REGULARTITRATINGRES:
@@ -55,7 +54,7 @@ def check_site(molecule, resnumb, sites, resname, cur_atoms, ter=None):  # noqa:
 
     is_titrating = True
     if ter:
-        if not Config.pypka_params["ser_thr_titration"] and resname in (
+        if not config.pypka_params["ser_thr_titration"] and resname in (
             "SER",
             "THR",
         ):
@@ -63,15 +62,15 @@ def check_site(molecule, resnumb, sites, resname, cur_atoms, ter=None):  # noqa:
         else:
             is_titrating = bool(resname in TITRABLERESIDUES)
 
-    elif not Config.pypka_params["ser_thr_titration"] and resname in (
+    elif not config.pypka_params["ser_thr_titration"] and resname in (
         "SER",
         "THR",
     ):
         return
 
     res_atoms = copy(cur_atoms)
-    (integrity_terminal, integrity_site) = check_integrity(
-        resname, res_atoms, is_titrating, ter=ter
+    integrity_terminal, integrity_site = check_integrity(
+        config, resname, res_atoms, is_titrating, ter=ter
     )
 
     if integrity_terminal:
@@ -103,14 +102,14 @@ def check_site(molecule, resnumb, sites, resname, cur_atoms, ter=None):  # noqa:
             )
             cur_atoms.update(("H", "O"))
 
-        is_cys_bridge = check_CYS_bridge(cur_atoms, resnumb)
+        is_cys_bridge = check_CYS_bridge(config, cur_atoms, resnumb)
         if not is_cys_bridge and resnumb in molecule.CYS_bridges:
             warn_integrity_check_failed(resnumb, resname)
-        elif is_cys_bridge and Config.pypka_params["ff_family"] == "CHARMM":
+        elif is_cys_bridge and config.pypka_params["ff_family"] == "CHARMM":
             molecule.correct_names[resnumb] = "SSB"
 
 
-def check_sites_integrity(filename, molecules, chains_res):  # noqa: C901
+def check_sites_integrity(config, filename, molecules, chains_res):  # noqa: C901
     """Identifies titrable residues and checks integrity of the residue blocks
     (excluding Hydrogens)
     """
@@ -159,6 +158,7 @@ def check_sites_integrity(filename, molecules, chains_res):  # noqa: C901
                     ):
                         if prev_resnumb in molecule.NTR and resnumb not in molecule.NTR:
                             check_site(
+                                config,
                                 molecule,
                                 prev_resnumb,
                                 sites,
@@ -172,6 +172,7 @@ def check_sites_integrity(filename, molecules, chains_res):  # noqa: C901
                             prev_resnumb in molecule.CTR and resnumb not in molecule.CTR
                         ) or (prev_resnumb in molecule.CTR and chain != last_chain):
                             check_site(
+                                config,
                                 molecule,
                                 prev_resnumb,
                                 sites,
@@ -187,6 +188,7 @@ def check_sites_integrity(filename, molecules, chains_res):  # noqa: C901
                             and prev_resname in TITRABLERESIDUES
                         ):
                             check_site(
+                                config,
                                 molecule,
                                 prev_resnumb,
                                 sites,
@@ -203,6 +205,7 @@ def check_sites_integrity(filename, molecules, chains_res):  # noqa: C901
                     and resnumb not in last_molecule.CTR
                 ):
                     check_site(
+                        config,
                         molecule,
                         prev_resnumb,
                         sites,
@@ -211,7 +214,9 @@ def check_sites_integrity(filename, molecules, chains_res):  # noqa: C901
                         ter="CTR",
                     )
                 elif prev_resname in TITRABLERESIDUES and prev_resnumb is not None:
-                    check_site(molecule, prev_resnumb, sites, prev_resname, cur_atoms)
+                    check_site(
+                        config, molecule, prev_resnumb, sites, prev_resname, cur_atoms
+                    )
 
             # Dealing with the new residue
             if prev_resnumb != resnumb:
@@ -233,11 +238,11 @@ def check_sites_integrity(filename, molecules, chains_res):  # noqa: C901
     # TODO: report blocks that failed the check (in .log file with
     # numbering reference to stepwise scheme)
     # TODO: add lipid residues
-    if Config.debug:
+    if config.debug:
         print("exiting check_sites_integrity")
 
 
-def check_integrity(resname, res_atoms, is_titrating, ter=None):  # noqa: C901
+def check_integrity(config, resname, res_atoms, is_titrating, ter=None):  # noqa: C901
     def read_anames(filename):
         res_atoms_st = []
         with open(filename) as f:
@@ -252,7 +257,7 @@ def check_integrity(resname, res_atoms, is_titrating, ter=None):  # noqa: C901
         for aname in anames1:
             if aname not in anames2:
                 trigger = True
-                if Config.debug:
+                if config.debug:
                     print((aname, "not in", resname))
             else:
                 anames2.remove(aname)
@@ -261,7 +266,7 @@ def check_integrity(resname, res_atoms, is_titrating, ter=None):  # noqa: C901
         else:
             return anames2, True
 
-    if Config.debug:
+    if config.debug:
         print("###### INTEGRITY CHECK ######")
         print(resname)
         print(res_atoms)
@@ -269,12 +274,12 @@ def check_integrity(resname, res_atoms, is_titrating, ter=None):  # noqa: C901
     integrity_ter = None
 
     if ter:
-        st = "{}/{}tau1.st".format(Config.pypka_params["sts_path"], ter)
+        st = "{}/{}tau1.st".format(config.pypka_params["sts_path"], ter)
         res_atoms_st = read_anames(st)
         res_atoms, integrity_ter = pop_atoms(res_atoms_st, res_atoms)
 
     if is_titrating:
-        main_chain_atoms = main_chains[Config.pypka_params["ff_family"]]
+        main_chain_atoms = main_chains[config.pypka_params["ff_family"]]
         if ter == "NTR":
             main_chain = main_chain_atoms["NTR"]
         elif ter == "CTR":
@@ -288,16 +293,16 @@ def check_integrity(resname, res_atoms, is_titrating, ter=None):  # noqa: C901
             elif not ter:
                 integrity = False
 
-        if Config.debug:
+        if config.debug:
             print(("i", integrity))
 
         if integrity is not False:
             filename = "{0}/{1}/sts/{2}tau1.st".format(
-                Config.pypka_params["ffs_dir"], Config.pypka_params["ffID"], resname
+                config.pypka_params["ffs_dir"], config.pypka_params["ffID"], resname
             )
             res_atoms_st = read_anames(filename)
             res_atoms, integrity = pop_atoms(res_atoms_st, res_atoms)
-            if Config.debug:
+            if config.debug:
                 print((res_atoms_st, res_atoms))
                 print(("i", integrity))
 
@@ -307,7 +312,7 @@ def check_integrity(resname, res_atoms, is_titrating, ter=None):  # noqa: C901
     return integrity_ter, integrity
 
 
-def make_delphi_inputfile(f_in, f_out, molecules, fixed_sites):  # noqa: C901
+def make_delphi_inputfile(config, f_in, f_out, molecules, fixed_sites):  # noqa: C901
     def getMaxCoords(coords, max_coords):
         x, y, z = coords
         max_x, max_y, max_z = max_coords
@@ -320,10 +325,10 @@ def make_delphi_inputfile(f_in, f_out, molecules, fixed_sites):  # noqa: C901
         return max_x, max_y, max_z
 
     def correct_termini(resnumb, resname, aname, ntr_res, ctr_res):
-        if resnumb in ntr_res and aname in Config.pypka_params["NTR_atoms"]:
+        if resnumb in ntr_res and aname in config.pypka_params["NTR_atoms"]:
             resname = "NTR"
             resnumb += TERMINAL_OFFSET
-        elif resnumb in ctr_res and aname in Config.pypka_params["CTR_atoms"]:
+        elif resnumb in ctr_res and aname in config.pypka_params["CTR_atoms"]:
             resname = "CTR"
             resnumb += TERMINAL_OFFSET
             # if aname == "C":
@@ -339,7 +344,7 @@ def make_delphi_inputfile(f_in, f_out, molecules, fixed_sites):  # noqa: C901
         ):
             aname = molecule.correct_atoms[resnumb][aname]
 
-        if Config.pypka_params["ff_family"] in ["CHARMM", "AMBER"] and resname == "HIS":
+        if config.pypka_params["ff_family"] in ["CHARMM", "AMBER"] and resname == "HIS":
             if (
                 not fixed_sites
                 or (
@@ -350,7 +355,7 @@ def make_delphi_inputfile(f_in, f_out, molecules, fixed_sites):  # noqa: C901
                 or (fixed_sites and chain not in fixed_sites)
             ):
                 resname = (
-                    "HSP" if Config.pypka_params["ff_family"] == "CHARMM" else "HI2"
+                    "HSP" if config.pypka_params["ff_family"] == "CHARMM" else "HI2"
                 )
 
         return resnumb, resname, aname
@@ -453,13 +458,13 @@ def make_delphi_inputfile(f_in, f_out, molecules, fixed_sites):  # noqa: C901
     if not box:
         box = max_box
 
-    if Config.pypka_params["box"]:
-        box = Config.pypka_params["box"]
+    if config.pypka_params["box"]:
+        box = config.pypka_params["box"]
     else:
-        Config.pypka_params.setBox(box)
+        config.pypka_params.setBox(box)
 
-    if Config.delphi_params["pbc_dim"] == 2:
-        Config.delphi_params.redefineScale()
+    if config.delphi_params["pbc_dim"] == 2:
+        config.delphi_params.redefineScale(box)
 
     new_pdb_content += "TER\nENDMDL\n"
     with open(f_out, "w") as f_new:
@@ -489,7 +494,7 @@ def make_delphi_inputfile(f_in, f_out, molecules, fixed_sites):  # noqa: C901
                 focus_center[1] = (pos_max[1] + pos_min[1]) / 2
                 focus_center[2] = (pos_max[2] + pos_min[2]) / 2
 
-                if Config.delphi_params["pbc_dim"] == 2:
+                if config.delphi_params["pbc_dim"] == 2:
                     molecule.sites[site].addCenter(
                         focus_center, boxsize=box[0], box_z=box[2]
                     )
