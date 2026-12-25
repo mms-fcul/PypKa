@@ -1,8 +1,8 @@
 import time
 from copy import copy
 
-from pypka.log import checkDelPhiErrors
 from pypka.constants import KBOLTZ, LOG10
+from pypka.pb_backends import get_backend
 
 from pypka.clean.formats import new_pdb_line
 
@@ -187,22 +187,6 @@ class Tautomer(object):
         y = float(p_atpos[atom_position][1])
         z = float(p_atpos[atom_position][2])
         return x, y, z
-
-    def regular_delphi_run(self, delphimol, acent, filename, logfile, ibctyp=None):
-        delphimol.runDelPhi(
-            scale=self.molecule.config.delphi_params["scaleM"],
-            nonit=0,
-            nlit=500,
-            relpar=0,
-            relfac=0,
-            acent=acent,
-            pbx=False,
-            pby=False,
-            ibctyp=ibctyp,
-            debug=self.molecule.config.debug,
-            filename=filename,
-            outputfile=logfile,
-        )
 
     def setDetailsFromWholeMolecule(self, solver):  # noqa: C901
         """Set DelPhi parameters to run a calculation of a whole molecule.
@@ -565,11 +549,6 @@ class Tautomer(object):
 
         delphimol, acent = self.setDetailsFromTautomer(solver)
 
-        if self.molecule.config.delphi_params["bndcon"] == 3:
-            ibctyp = 4
-        else:
-            ibctyp = self.molecule.config.delphi_params["bndcon"]
-
         filename = "{0}_{1}.prm".format(self.name, self.site.res_number)
         logfile = "LOG_runDelPhi_{0}_{1}_{2}_modelcompound".format(
             self.name, self.site.res_number, self.molecule.chain
@@ -577,16 +556,13 @@ class Tautomer(object):
         if self.molecule.config.debug:
             print(("started", self.name, self.site.res_number, "modelcompound"))
 
-        self.regular_delphi_run(delphimol, acent, filename, logfile, ibctyp=ibctyp)
+        backend = get_backend(self.molecule.config)
+        self.esolvation, self.p_sitpot = backend.solve_model_compound(
+            delphimol, acent, filename, logfile
+        )
 
         if self.molecule.config.debug:
             print(("ended", self.name, self.site.res_number, "modelcompound"))
-
-        checkDelPhiErrors(logfile, "runDelPhi", self.molecule.config.debug)
-
-        self.esolvation = delphimol.getSolvation()
-        self.p_sitpot = delphimol.getSitePotential()
-        if self.molecule.config.debug:
             t1 = time.process_time() - t0
             filename = "{0}_{1}.profl".format(self.name, self.getSiteResNumber())
             with open(filename, "a") as f_new:
@@ -630,79 +606,13 @@ class Tautomer(object):
 
         if self.molecule.config.debug:
             print(("started", self.name, self.site.res_number, "wholeprotein"))
-        if self.molecule.config.delphi_params["pbc_dim"] == 2:
-            params = [
-                {
-                    "scale": self.molecule.config.delphi_params["scaleP"],
-                    "scale_prefocus": self.molecule.config.delphi_params["scaleP"],
-                    "nlit": self.molecule.config.delphi_params["nlit"],
-                    "nonit": self.molecule.config.delphi_params["nonit"],
-                    "relfac": self.molecule.config.delphi_params["relfac"],
-                    "relpar": self.molecule.config.delphi_params["relpar"],
-                    "pbx": True,
-                    "pby": True,
-                    "outputfile": logfile,
-                    "debug": self.molecule.config.debug,
-                    "filename": filename,
-                },
-                {
-                    "scale": self.molecule.config.delphi_params["scaleM"],
-                    "scale_prefocus": self.molecule.config.delphi_params["scaleP"],
-                    "nlit": 500,
-                    "nonit": 0,
-                    "relfac": 0,
-                    "relpar": 0,
-                    "pbx": False,
-                    "pby": False,
-                    "outputfile": logfile + "_focusing",
-                    "debug": self.molecule.config.debug,
-                    "filename": filename,
-                },
-            ]
-            delphimol.runFocusing(4, acent, 1, params=params)
-        elif (
-            self.molecule.config.delphi_params["pbc_dim"] == 0
-            and self.molecule.config.delphi_params["bndcon"] == 3
-        ):
-            params = [
-                {
-                    "scale": self.molecule.config.delphi_params["scaleP"],
-                    "scale_prefocus": self.molecule.config.delphi_params["scaleP"],
-                    "nlit": self.molecule.config.delphi_params["nlit"],
-                    "nonit": self.molecule.config.delphi_params["nonit"],
-                    "relfac": self.molecule.config.delphi_params["relfac"],
-                    "relpar": self.molecule.config.delphi_params["relpar"],
-                    "pbx": False,
-                    "pby": False,
-                    "outputfile": logfile,
-                    "debug": self.molecule.config.debug,
-                    "filename": filename,
-                },
-                {
-                    "scale": self.molecule.config.delphi_params["scaleM"],
-                    "scale_prefocus": self.molecule.config.delphi_params["scaleP"],
-                    "nlit": 500,
-                    "nonit": 0,
-                    "relfac": 0,
-                    "relpar": 0,
-                    "pbx": False,
-                    "pby": False,
-                    "outputfile": logfile + "_focusing",
-                    "debug": self.molecule.config.debug,
-                    "filename": filename,
-                },
-            ]
-            delphimol.runFocusing(4, acent, 1, params=params)
-        else:
-            self.regular_delphi_run(delphimol, acent, filename, logfile)
+        backend = get_backend(self.molecule.config)
+        self.esolvation, self.p_sitpot = backend.solve_titrating_molecule(
+            delphimol, acent, filename, logfile
+        )
 
         if self.molecule.config.debug:
             print(("ended", self.name, self.site.res_number, "wholeprotein"))
-
-        checkDelPhiErrors(logfile, "runDelPhi", self.molecule.config.debug)
-
-        self.esolvation = delphimol.getSolvation()
-        self.p_sitpot = delphimol.getSitePotential()
 
         if self.molecule.config.debug:
             filename = "{0}_{1}.frc".format(self.name, self.site.res_number)
