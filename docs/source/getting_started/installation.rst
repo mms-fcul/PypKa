@@ -27,10 +27,11 @@ Pypka depends on the following software:
 
 * python3.9 up to python3.14
 * libgfortran4
-* gawk
+* gawk at ``/usr/bin/gawk``
+* ``python2.7`` on PATH for PDBmender's legacy PDB cleaning helper
 * a C compiler (only required when building from source)
 
-These can all be installed via apt in Debian based systems::
+On Debian-based systems the build and awk dependencies can be installed with::
 
   apt install gawk gcc gfortran libgfortran4
 

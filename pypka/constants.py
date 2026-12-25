@@ -100,6 +100,7 @@ IGNORED_PARAMS = [
     "pid",
     "file_dir",
     "pdb2pqr",
+    "pdb2pqr_inputfile",
     "userff",
     "usernames",
     "delphi_params",
