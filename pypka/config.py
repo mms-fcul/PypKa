@@ -1,9 +1,11 @@
-import os
-from copy import copy
-from pprint import pformat
 import logging
+import os
+from copy import deepcopy
 from decimal import Decimal
 from math import ceil
+from multiprocessing import get_context
+from pprint import pformat
+
 from psutil import cpu_count
 
 from pypka.constants import IGNORED_PARAMS, MANDATORY_PARAMS
@@ -12,42 +14,32 @@ logger = logging.getLogger(__name__)
 
 
 class Config:
-    @classmethod
-    def storeParams(cls, titration_obj, debug, parameters, sites):
-        cls.debug = debug
-        cls.titration = titration_obj
-        cls.pypka_params = PypKaConfig(sites)
-        cls.delphi_params = DelPhiConfig()
-        cls.mc_params = MCConfig()
-        cls.parallel_params = ParallelConfig()
+    """Calculation-owned settings and serializable state shared by its models."""
 
-        cls.filter_params(parameters)
+    def __init__(self, parameters, sites, debug=False, mp_context=None):
+        self.mp_context = get_context("spawn") if mp_context is None else mp_context
+        self.pypka_params = PypKaConfig(sites)
+        self.pypka_params.debug = debug
+        self.delphi_params = DelPhiConfig()
+        self.mc_params = MCConfig()
+        self.parallel_params = ParallelConfig()
+        self.filter_params(deepcopy(parameters))
 
-        return cls.pypka_params, cls.delphi_params, cls.mc_params, cls.parallel_params
+    @property
+    def debug(self):
+        return self.pypka_params.debug
 
-    @classmethod
-    def loadParams(cls, parameters):
-        pypka_params, delphi_params, mc_params, parallel_params = parameters
-        cls.pypka_params = pypka_params
-        cls.delphi_params = delphi_params
-        cls.mc_params = mc_params
-        cls.parallel_params = parallel_params
-
-    @classmethod
-    def getConfigObj(cls, name):
-        if name in cls.__dict__:
-            return cls.__dict__
-        elif name in cls.pypka_params:
-            return cls.pypka_params
-        elif name in cls.delphi_params:
-            return cls.delphi_params
-        elif name in cls.mc_params:
-            return cls.mc_params
+    def getConfigObj(self, name):
+        if name in self.pypka_params:
+            return self.pypka_params
+        elif name in self.delphi_params:
+            return self.delphi_params
+        elif name in self.mc_params:
+            return self.mc_params
         else:
             return None
 
-    @classmethod
-    def filter_params(cls, parameters):
+    def filter_params(self, parameters):
         """Checks the validity of the input parameters
 
         Args:
@@ -61,7 +53,7 @@ class Config:
                 or param_name in IGNORED_PARAMS
             ):
                 continue
-            config_obj = cls.getConfigObj(param_name)
+            config_obj = self.getConfigObj(param_name)
             if config_obj:
                 config_obj[param_name] = param_value
             else:
@@ -70,34 +62,37 @@ class Config:
 
         # Check if mandatory parameters were defined
         for param_name in MANDATORY_PARAMS:
-            config_obj = cls.getConfigObj(param_name)
+            config_obj = self.getConfigObj(param_name)
             if not (config_obj and config_obj[param_name] is not None):
                 raise IOError(
                     'Required input parameter "{0}" '
                     "is not defined.".format(param_name)
                 )
 
-        cls.pypka_params.set_structure_extension()
-        cls.pypka_params.set_ncpus()
-        cls.pypka_params.set_radii_charges_paths()
-        cls.pypka_params.readTermini()
+        self.pypka_params.set_structure_extension()
+        self.pypka_params.set_ncpus()
+        self.pypka_params.set_radii_charges_paths()
+        self.pypka_params.readTermini()
 
-        cls.mc_params.set_pH_values(parameters)
+        self.mc_params.set_pH_values(parameters)
 
-        if cls.pypka_params["structure_output"]:
-            cls.pypka_params.set_structure_output(cls.mc_params["pH_values"])
+        if self.pypka_params["structure_output"]:
+            self.pypka_params.set_structure_output(self.mc_params["pH_values"])
 
-        if cls.pypka_params["isoelectric_point"] and cls.pypka_params["sites"] != "all":
+        if (
+            self.pypka_params["isoelectric_point"]
+            and self.pypka_params["sites"] != "all"
+        ):
             warn_message = (
                 "The isoelectric point can only be calculated when titrating all sites."
             )
             raise Exception(warn_message)
 
-        if cls.delphi_params["pbc_dim"] == 2:
-            cls.delphi_params.set_nonlinear_params(cls.pypka_params, parameters)
+        if self.delphi_params["pbc_dim"] == 2:
+            self.delphi_params.set_nonlinear_params(self.pypka_params, parameters)
 
         if "lipid_definition" in parameters:
-            cls.pypka_params.define_lipids(parameters["lipid_definition"])
+            self.pypka_params.define_lipids(parameters["lipid_definition"])
 
 
 class ParametersDict:
@@ -363,7 +358,7 @@ class PypKaConfig(ParametersDict):
         if not self["f_siz"]:
             self["f_siz"] = "{}/DataBaseT.siz".format(file_path)
 
-        ffID = Config.pypka_params["ffID"].lower()
+        ffID = self["ffID"].lower()
         if "g54a7" in ffID:
             self["ff_family"] = "GROMOS"
         elif "charmm36m" in ffID:
@@ -452,12 +447,7 @@ class DelPhiConfig(ParametersDict):
 
         self.name = "DelPhi"
         self.not_to_print = [
-            "p_atpos",
-            "p_rad3",
-            "p_chrgv4",
-            "atinf",
-            "p_iatmed",
-            "delphimol",
+            "reference_charges",
             "input_type",
             "input_special_conditions",
             "lookup_atoms",
@@ -492,12 +482,7 @@ class DelPhiConfig(ParametersDict):
         # 4 msms
         self.nanoshaper = -1
 
-        self.p_atpos = None
-        self.p_rad3 = None
-        self.p_chrgv4 = None
-        self.atinf = None
-        self.p_iatmed = None
-        self.delphimol = None
+        self.reference_charges = None
 
         self.input_type = {
             "perfil": float,
@@ -545,27 +530,23 @@ class DelPhiConfig(ParametersDict):
         if pypka_config["cutoff"] == -1 and "cutoff" not in input_params:
             pypka_config["cutoff"] = 5
 
-    def redefineScale(self):
-        scaleP = (self["gsize"] - 1) / (Config.pypka_params["box"][0])
+    def redefineScale(self, box):
+        scaleP = (self["gsize"] - 1) / box[0]
         scaleM = int(4 / scaleP + 0.5) * scaleP
 
         self["scaleP"] = scaleP
         self["scaleM"] = scaleM
 
-    def store_run_params(self, delphimol):
-        if delphimol != "reload":
-            self.delphimol = delphimol
-        else:
-            delphimol = self.delphimol
-        self.p_atpos = copy(delphimol.get_atpos())
-        self.p_rad3 = copy(delphimol.get_rad3())
-        self.p_chrgv4 = copy(delphimol.get_chrgv4())
-        self.atinf = copy(delphimol.get_atinf())
-        self.p_iatmed = copy(delphimol.get_iatmed())
-
 
 class MCConfig(ParametersDict):
     """Monte Carlo configuration parameters"""
+
+    convergence_targets = {
+        "disabled": None,
+        "conservative": 0.003,
+        "balanced": 0.004,
+        "fast": 0.005,
+    }
 
     def __init__(self):
         super().__init__()
@@ -578,6 +559,7 @@ class MCConfig(ParametersDict):
         self.seed = 1234567
         self.couple_min = 2.0
         self.mcsteps = 200000
+        self.mc_convergence = "balanced"
         self.eqsteps = 1000
 
         self.pH_values = []
@@ -585,6 +567,7 @@ class MCConfig(ParametersDict):
         self.input_special_conditions = {
             "pHstep": ">0",
             "mcsteps": ">0",
+            "mc_convergence": tuple(self.convergence_targets),
             "eqsteps": ">0",
         }
         self.input_type = {
@@ -594,8 +577,22 @@ class MCConfig(ParametersDict):
             "seed": int,
             "couple_min": float,
             "mcsteps": int,
+            "mc_convergence": str,
             "eqsteps": int,
         }
+
+    def check_conditions(self, param_name, param_value):
+        if param_name == "mc_convergence":
+            value = str(param_value).strip().lower()
+            for mode, target in self.convergence_targets.items():
+                if target is not None and value == str(target):
+                    return mode
+            param_value = value
+        return super().check_conditions(param_name, param_value)
+
+    @property
+    def mc_target(self):
+        return self.convergence_targets[self.mc_convergence]
 
     def set_pH_values(self, parameters):
         pH = str(parameters.get("pH", f"{self.pHmin},{self.pHmax}"))
@@ -640,12 +637,6 @@ class MCConfig(ParametersDict):
 
 class ParallelConfig:
     def __init__(self):
-        self.njobs = None
-        self.pb_time = None
-        self.total_jobs = None
-
-        self.all_tautomers_order = None
-        self.site_interactions = None
         self.interactions_look = None
         self.all_sites = None
 

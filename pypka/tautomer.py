@@ -2,7 +2,6 @@ import time
 from copy import copy
 
 from pypka.log import checkDelPhiErrors
-from pypka.config import Config
 from pypka.constants import KBOLTZ, LOG10
 
 from pdbmender.formats import new_pdb_line
@@ -64,7 +63,7 @@ class Tautomer(object):
         """
         tau_number = int(self.name[-1]) + 1
         fname = "{0}/{1}tau{2}.st".format(
-            Config.pypka_params["sts_path"],
+            self.molecule.config.pypka_params["sts_path"],
             res_name,
             tau_number,
         )
@@ -87,13 +86,13 @@ class Tautomer(object):
                     self.pKmod = float(line)
 
         if sum(charge_set1.values()) < 0.001 and sum(charge_set2.values()) > -1.001:
-            if Config.debug:
+            if self.molecule.config.debug:
                 print((fname, "anionic"))
             self.charge_set = charge_set1
             ref_tautomer.charge_set = charge_set2
             self.site.setType("a")
         elif sum(charge_set1.values()) > 0.99 and sum(charge_set2.values()) < 0.001:
-            if Config.debug:
+            if self.molecule.config.debug:
                 print((fname, "cationic"))
             self.charge_set = charge_set2
             ref_tautomer.charge_set = charge_set1
@@ -102,7 +101,7 @@ class Tautomer(object):
             raise Exception(f"In .st file {fname} there is a non-integer charge set.")
         self.natoms = len(self.charge_set)
         ref_tautomer.natoms = len(self.charge_set)
-        if Config.debug:
+        if self.molecule.config.debug:
             print((self.charge_set))
             print((ref_tautomer.charge_set))
             print(("finished reading", fname))
@@ -114,8 +113,8 @@ class Tautomer(object):
         self.sitpotM = sitpotM
 
     def getSiteAcent(self):
-        if Config.delphi_params["pbc_dim"] == 2:
-            x = Config.pypka_params["box"][0] / 2
+        if self.molecule.config.delphi_params["pbc_dim"] == 2:
+            x = self.molecule.config.pypka_params["box"][0] / 2
             y = x
             z = self.site.center[2]
             acent = [x, y, z]
@@ -124,9 +123,9 @@ class Tautomer(object):
 
         return acent
 
-    def getMoleculeDetails(self):
+    def getMoleculeDetails(self, solver):
         molecule = self.molecule
-        delphimol = copy(Config.delphi_params["delphimol"])
+        delphimol = copy(solver)
 
         # Could have used empty structures
         # TODO: quantify time impact of this quick fix
@@ -139,7 +138,7 @@ class Tautomer(object):
         return molecule, delphimol, p_atpos, p_rad3, p_chrgv4, atinf, p_iatmed
 
     def getCenteringDetails(self):
-        box = Config.pypka_params["box"]
+        box = self.molecule.config.pypka_params["box"]
         half_box_xy = self.site.getCenter()[0]
         site_center = self.site.getCenterOriginal()
 
@@ -189,10 +188,9 @@ class Tautomer(object):
         z = float(p_atpos[atom_position][2])
         return x, y, z
 
-    @staticmethod
-    def regular_delphi_run(delphimol, acent, filename, logfile, ibctyp=None):
+    def regular_delphi_run(self, delphimol, acent, filename, logfile, ibctyp=None):
         delphimol.runDelPhi(
-            scale=Config.delphi_params["scaleM"],
+            scale=self.molecule.config.delphi_params["scaleM"],
             nonit=0,
             nlit=500,
             relpar=0,
@@ -201,12 +199,12 @@ class Tautomer(object):
             pbx=False,
             pby=False,
             ibctyp=ibctyp,
-            debug=Config.debug,
+            debug=self.molecule.config.debug,
             filename=filename,
             outputfile=logfile,
         )
 
-    def setDetailsFromWholeMolecule(self):  # noqa: C901
+    def setDetailsFromWholeMolecule(self, solver):  # noqa: C901
         """Set DelPhi parameters to run a calculation of a whole molecule.
 
         All sites are neutral, except one.
@@ -219,8 +217,8 @@ class Tautomer(object):
             p_chrgv4,
             atinf,
             p_iatmed,
-        ) = self.getMoleculeDetails()
-        if Config.delphi_params["pbc_dim"] == 2:
+        ) = self.getMoleculeDetails(solver)
+        if self.molecule.config.delphi_params["pbc_dim"] == 2:
             (
                 box,
                 _,
@@ -236,7 +234,7 @@ class Tautomer(object):
         siz = "!siz file created by gen_files.awk\n" "atom__res_radius_\n"
         new_atoms = []
 
-        lookup_atoms_keys = Config.delphi_params.lookup_atoms.keys()
+        lookup_atoms_keys = self.molecule.config.delphi_params.lookup_atoms.keys()
 
         for atom_position in range(delphimol.natoms):
             aID = atom_position + 1
@@ -249,7 +247,9 @@ class Tautomer(object):
             pdb_text += new_pdb_line(aID, aname, resname, resnumb, x, y, z, chain=chain)
 
             if atom_position in lookup_atoms_keys:
-                atom_id, atom_name = Config.delphi_params.lookup_atoms[atom_position]
+                atom_id, atom_name = self.molecule.config.delphi_params.lookup_atoms[
+                    atom_position
+                ]
 
                 if atom_id in self.site.getAtomNumbersList():
                     p_chrgv4[atom_position] = self.getCharge(atom_name)
@@ -272,7 +272,7 @@ class Tautomer(object):
             )
 
             # TODO: quick fix, should be done only once per site
-            if Config.delphi_params["pbc_dim"] == 2:
+            if self.molecule.config.delphi_params["pbc_dim"] == 2:
                 p_atpos[atom_position][0] += offset_x
                 p_atpos[atom_position][1] += offset_y
                 p_atpos[atom_position][2] += offset_z
@@ -304,15 +304,15 @@ class Tautomer(object):
                 # pbc_atoms = []
                 new_atoms += pbc_atoms
 
-        if Config.delphi_params["truncated_grid"]:
-            if Config.delphi_params["pbc_dim"] == 2:
+        if self.molecule.config.delphi_params["truncated_grid"]:
+            if self.molecule.config.delphi_params["pbc_dim"] == 2:
                 site_center = self.site.getCenterOriginal()
             else:
                 site_center = self.site.getCenter()
 
             new_box_edge = int(
-                Config.delphi_params["gsize"]
-                / Config.delphi_params["scaleP"]
+                self.molecule.config.delphi_params["gsize"]
+                / self.molecule.config.delphi_params["scaleP"]
                 / 2
                 * 1.05
             )
@@ -363,8 +363,8 @@ class Tautomer(object):
                     aID, aname, resname, resnumb, x, y, z, chain=chain
                 )
 
-        box = Config.pypka_params.box
-        if Config.debug:
+        box = self.molecule.config.pypka_params.box
+        if self.molecule.config.debug:
             filename = "P_{2}-{1}-{0}.pdb".format(
                 self.name, self.site.res_number, self.site.molecule.chain
             )
@@ -386,7 +386,7 @@ class Tautomer(object):
                 pdb_text += new_pdb_line(-2, "P", "PDB", -2, 0, box[1], z)
                 pdb_text += new_pdb_line(-2, "P", "PDB", -2, box[0], box[1], z)
 
-                cutoff = box[0] * Config.pypka_params["slice"]
+                cutoff = box[0] * self.molecule.config.pypka_params["slice"]
                 pdb_text += new_pdb_line(-3, "P", "PDB", -3, cutoff, cutoff, z)
                 pdb_text += new_pdb_line(-3, "P", "PDB", -3, box[0] - cutoff, cutoff, z)
                 pdb_text += new_pdb_line(-3, "P", "PDB", -3, cutoff, box[1] - cutoff, z)
@@ -416,7 +416,7 @@ class Tautomer(object):
 
         return delphimol, acent
 
-    def setDetailsFromTautomer(self):
+    def setDetailsFromTautomer(self, solver):
         """Set DelPhi parameters to run a calculation of a single site tautomer."""
         (
             molecule,
@@ -426,9 +426,9 @@ class Tautomer(object):
             p_chrgv4,
             atinf,
             p_iatmed,
-        ) = self.getMoleculeDetails()
+        ) = self.getMoleculeDetails(solver)
 
-        if Config.delphi_params["pbc_dim"] == 2:
+        if self.molecule.config.delphi_params["pbc_dim"] == 2:
             (
                 _,
                 half_box_xy,
@@ -450,7 +450,7 @@ class Tautomer(object):
                 p_chrgv4[site_atom_position] = self.getCharge(atom_name)
                 atinf[site_atom_position].value = delphimol.atinf[atom_position].value
                 # TODO: should be done only once per site
-                if Config.delphi_params["pbc_dim"] == 2:
+                if self.molecule.config.delphi_params["pbc_dim"] == 2:
                     p_atpos[site_atom_position][0] += offset_x
                     p_atpos[site_atom_position][1] += offset_y
                     p_atpos[site_atom_position][2] += offset_z
@@ -478,7 +478,7 @@ class Tautomer(object):
         )
         acent = self.getSiteAcent()
 
-        if Config.debug:
+        if self.molecule.config.debug:
             filename = "{1}-{0}.pdb".format(self.name, self.site.res_number)
             with open(filename, "w") as f_new:
                 x, y, z = acent
@@ -487,8 +487,7 @@ class Tautomer(object):
 
         return delphimol, acent
 
-    @staticmethod
-    def add_pbc(x, y, z, box, radius, charge, inf):
+    def add_pbc(self, x, y, z, box, radius, charge, inf):
         def pdb_y(y, cutoff_y, box, new_atoms, x_new, z_new, radius, charge, inf):
             if y < cutoff_y:
                 y_new = box + y
@@ -503,8 +502,8 @@ class Tautomer(object):
         z_new = z
         inf = inf[1:]
         charge = 0.0
-        cutoff_x = Config.pypka_params["slice"] * box
-        cutoff_y = Config.pypka_params["slice"] * box
+        cutoff_x = self.molecule.config.pypka_params["slice"] * box
+        cutoff_y = self.molecule.config.pypka_params["slice"] * box
         new_atoms = []
         if x < cutoff_x:
             x_new = box + x
@@ -550,7 +549,7 @@ class Tautomer(object):
             return False
 
     # Calculation Methods
-    def CalcPotentialTautomer(self):
+    def CalcPotentialTautomer(self, solver):
         """
         Run DelPhi simulation of single site tautomer
 
@@ -558,36 +557,36 @@ class Tautomer(object):
             self.esolvation (float): tautomer solvation energy
             self.p_sitpot (list): potential on site atoms
         """
-        if Config.debug:
+        if self.molecule.config.debug:
             t0 = time.process_time()
             print((self.name))
             print((self.charge_set))
         _ = self.molecule
 
-        delphimol, acent = self.setDetailsFromTautomer()
+        delphimol, acent = self.setDetailsFromTautomer(solver)
 
-        if Config.delphi_params["bndcon"] == 3:
+        if self.molecule.config.delphi_params["bndcon"] == 3:
             ibctyp = 4
         else:
-            ibctyp = Config.delphi_params["bndcon"]
+            ibctyp = self.molecule.config.delphi_params["bndcon"]
 
         filename = "{0}_{1}.prm".format(self.name, self.site.res_number)
         logfile = "LOG_runDelPhi_{0}_{1}_{2}_modelcompound".format(
             self.name, self.site.res_number, self.molecule.chain
         )
-        if Config.debug:
+        if self.molecule.config.debug:
             print(("started", self.name, self.site.res_number, "modelcompound"))
 
         self.regular_delphi_run(delphimol, acent, filename, logfile, ibctyp=ibctyp)
 
-        if Config.debug:
+        if self.molecule.config.debug:
             print(("ended", self.name, self.site.res_number, "modelcompound"))
 
-        checkDelPhiErrors(logfile, "runDelPhi")
+        checkDelPhiErrors(logfile, "runDelPhi", self.molecule.config.debug)
 
         self.esolvation = delphimol.getSolvation()
         self.p_sitpot = delphimol.getSitePotential()
-        if Config.debug:
+        if self.molecule.config.debug:
             t1 = time.process_time() - t0
             filename = "{0}_{1}.profl".format(self.name, self.getSiteResNumber())
             with open(filename, "a") as f_new:
@@ -595,7 +594,7 @@ class Tautomer(object):
 
         return self.esolvation, self.p_sitpot[:]
 
-    def CalcPotentialTitratingMolecule(self):
+    def CalcPotentialTitratingMolecule(self, solver):
         """
         Run DelPhi simulation of the site tautomer
         within the whole molecule
@@ -605,13 +604,13 @@ class Tautomer(object):
             self.p_sitpot (list): potential on site atoms
         """
 
-        if Config.debug:
+        if self.molecule.config.debug:
             start = time.process_time()
         molecule = self.molecule
 
-        delphimol, acent = self.setDetailsFromWholeMolecule()
+        delphimol, acent = self.setDetailsFromWholeMolecule(solver)
 
-        if Config.debug:
+        if self.molecule.config.debug:
             t0 = time.process_time() - start
 
             print((self.name, "starting"))
@@ -629,26 +628,26 @@ class Tautomer(object):
             self.name, self.site.res_number, self.molecule.chain
         )
 
-        if Config.debug:
+        if self.molecule.config.debug:
             print(("started", self.name, self.site.res_number, "wholeprotein"))
-        if Config.delphi_params["pbc_dim"] == 2:
+        if self.molecule.config.delphi_params["pbc_dim"] == 2:
             params = [
                 {
-                    "scale": Config.delphi_params["scaleP"],
-                    "scale_prefocus": Config.delphi_params["scaleP"],
-                    "nlit": Config.delphi_params["nlit"],
-                    "nonit": Config.delphi_params["nonit"],
-                    "relfac": Config.delphi_params["relfac"],
-                    "relpar": Config.delphi_params["relpar"],
+                    "scale": self.molecule.config.delphi_params["scaleP"],
+                    "scale_prefocus": self.molecule.config.delphi_params["scaleP"],
+                    "nlit": self.molecule.config.delphi_params["nlit"],
+                    "nonit": self.molecule.config.delphi_params["nonit"],
+                    "relfac": self.molecule.config.delphi_params["relfac"],
+                    "relpar": self.molecule.config.delphi_params["relpar"],
                     "pbx": True,
                     "pby": True,
                     "outputfile": logfile,
-                    "debug": Config.debug,
+                    "debug": self.molecule.config.debug,
                     "filename": filename,
                 },
                 {
-                    "scale": Config.delphi_params["scaleM"],
-                    "scale_prefocus": Config.delphi_params["scaleP"],
+                    "scale": self.molecule.config.delphi_params["scaleM"],
+                    "scale_prefocus": self.molecule.config.delphi_params["scaleP"],
                     "nlit": 500,
                     "nonit": 0,
                     "relfac": 0,
@@ -656,31 +655,32 @@ class Tautomer(object):
                     "pbx": False,
                     "pby": False,
                     "outputfile": logfile + "_focusing",
-                    "debug": Config.debug,
+                    "debug": self.molecule.config.debug,
                     "filename": filename,
                 },
             ]
             delphimol.runFocusing(4, acent, 1, params=params)
         elif (
-            Config.delphi_params["pbc_dim"] == 0 and Config.delphi_params["bndcon"] == 3
+            self.molecule.config.delphi_params["pbc_dim"] == 0
+            and self.molecule.config.delphi_params["bndcon"] == 3
         ):
             params = [
                 {
-                    "scale": Config.delphi_params["scaleP"],
-                    "scale_prefocus": Config.delphi_params["scaleP"],
-                    "nlit": Config.delphi_params["nlit"],
-                    "nonit": Config.delphi_params["nonit"],
-                    "relfac": Config.delphi_params["relfac"],
-                    "relpar": Config.delphi_params["relpar"],
+                    "scale": self.molecule.config.delphi_params["scaleP"],
+                    "scale_prefocus": self.molecule.config.delphi_params["scaleP"],
+                    "nlit": self.molecule.config.delphi_params["nlit"],
+                    "nonit": self.molecule.config.delphi_params["nonit"],
+                    "relfac": self.molecule.config.delphi_params["relfac"],
+                    "relpar": self.molecule.config.delphi_params["relpar"],
                     "pbx": False,
                     "pby": False,
                     "outputfile": logfile,
-                    "debug": Config.debug,
+                    "debug": self.molecule.config.debug,
                     "filename": filename,
                 },
                 {
-                    "scale": Config.delphi_params["scaleM"],
-                    "scale_prefocus": Config.delphi_params["scaleP"],
+                    "scale": self.molecule.config.delphi_params["scaleM"],
+                    "scale_prefocus": self.molecule.config.delphi_params["scaleP"],
                     "nlit": 500,
                     "nonit": 0,
                     "relfac": 0,
@@ -688,7 +688,7 @@ class Tautomer(object):
                     "pbx": False,
                     "pby": False,
                     "outputfile": logfile + "_focusing",
-                    "debug": Config.debug,
+                    "debug": self.molecule.config.debug,
                     "filename": filename,
                 },
             ]
@@ -696,15 +696,15 @@ class Tautomer(object):
         else:
             self.regular_delphi_run(delphimol, acent, filename, logfile)
 
-        if Config.debug:
+        if self.molecule.config.debug:
             print(("ended", self.name, self.site.res_number, "wholeprotein"))
 
-        checkDelPhiErrors(logfile, "runDelPhi")
+        checkDelPhiErrors(logfile, "runDelPhi", self.molecule.config.debug)
 
         self.esolvation = delphimol.getSolvation()
         self.p_sitpot = delphimol.getSitePotential()
 
-        if Config.debug:
+        if self.molecule.config.debug:
             filename = "{0}_{1}.frc".format(self.name, self.site.res_number)
             with open(filename, "w") as f:
                 text = ""
@@ -729,25 +729,26 @@ class Tautomer(object):
 
         return self.esolvation, self.p_sitpot[:]
 
-    def calcBackEnergy(self):
+    def calcBackEnergy(self, delphimol):
         """Calculates background energy contribution."""
-        if Config.debug:
+        if self.molecule.config.debug:
             print((self.name, "background energy start"))
         _ = self.molecule
-        delphimol = Config.delphi_params["delphimol"]
         text = ""
         distance = -999999
-        cutoff = Config.pypka_params["cutoff"] * 10
+        cutoff = self.molecule.config.pypka_params["cutoff"] * 10
         cutoff_sq = (cutoff) ** 2
         point_energy = -1
 
         atom_name = None
-        lookup_atoms_keys = Config.delphi_params.lookup_atoms.keys()
+        lookup_atoms_keys = self.molecule.config.delphi_params.lookup_atoms.keys()
         # for atom_name, atom_id, atom_position in molecule.iterAtoms():
         for atom_position in range(delphimol.natoms):
             atom_id = None
             if atom_position in lookup_atoms_keys:
-                atom_id, atom_name = Config.delphi_params.lookup_atoms[atom_position]
+                atom_id, atom_name = self.molecule.config.delphi_params.lookup_atoms[
+                    atom_position
+                ]
 
             if atom_id is None or atom_id not in self.site.getAtomNumbersList():
                 if cutoff != -10:  # -1 is off times 10 from the conversion
@@ -759,7 +760,7 @@ class Tautomer(object):
                     delphimol.p_chrgv4[atom_position] * self.sitpotM[atom_position]
                 )
                 self.e_back += point_energy
-                if Config.debug:
+                if self.molecule.config.debug:
                     text += "{} {} {} {} " "{} {} {} {} {}\n".format(
                         atom_position,
                         atom_name,
@@ -772,7 +773,7 @@ class Tautomer(object):
                         cutoff_sq,
                     )
 
-        if Config.debug:
+        if self.molecule.config.debug:
             filename = "{0}_{1}_eback.xvg".format(self.name, self.site.res_number)
             with open(filename, "w") as f_new:
                 text += str(self.e_back / LOG10)
@@ -801,8 +802,14 @@ class Tautomer(object):
         else:
             raise Exception("Site files were poorly interpreted")
 
-        dg = pKint * LOG10 * KBOLTZ * float(Config.pypka_params["temp"]) * chargediff
-        if Config.debug:
+        dg = (
+            pKint
+            * LOG10
+            * KBOLTZ
+            * float(self.molecule.config.pypka_params["temp"])
+            * chargediff
+        )
+        if self.molecule.config.debug:
             print(("pKint ->", self.name, pKint, dg))
         self.pKint = pKint
         self.dG_solvationM = dG_solvationM
@@ -818,13 +825,14 @@ class Tautomer(object):
             tautomer2 (Tautomer)
             site_atom_list (list): atom numbers belonging to the site
         """
-        delphimol = Config.delphi_params["delphimol"]
         molecule = self.molecule
         interaction = 0.0
         tau2_ref = tautomer2.site.ref_tautomer
         for atom_name, atom_id, atom_position in molecule.getAtomsList():
             if atom_id in site_atom_list:
-                charge_ref = delphimol.p_chrgv4[atom_position]
+                charge_ref = self.molecule.config.delphi_params.reference_charges[
+                    atom_position
+                ]
                 charge_tau = self.getCharge(atom_name)
                 charge = charge_ref - charge_tau
 
@@ -838,7 +846,9 @@ class Tautomer(object):
         site2_chrgtyp = tautomer2.site.getRefProtState()
 
         dG_interaction = site1_chrgtyp * site2_chrgtyp
-        dG_interaction *= abs(interaction * KBOLTZ * float(Config.pypka_params["temp"]))
+        dG_interaction *= abs(
+            interaction * KBOLTZ * float(self.molecule.config.pypka_params["temp"])
+        )
 
         return dG_interaction
 
@@ -849,7 +859,7 @@ class Tautomer(object):
         dy = abs(center[1] - atom_position[1])
         dz = abs(center[2] - atom_position[2])
 
-        box = Config.pypka_params["box"]
+        box = self.molecule.config.pypka_params["box"]
 
         if dx > box[0] / 2:
             dx = abs(dx - box[0])

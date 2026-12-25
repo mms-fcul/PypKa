@@ -15,7 +15,10 @@ General Parameters
 
    :optional: No
 
-   Number of CPUs to use in the calculations
+   Maximum worker count. ``-1`` selects the physical CPU count. ``1`` runs
+   serially. DelPhi uses separate processes for tautomers. Interaction
+   blocks and Monte Carlo pH values use threads with shared read-only
+   inputs. Small interaction workloads run serially.
 
 .. object:: ionicstr (float)
 
@@ -47,7 +50,8 @@ General Parameters
    API Syntax:
    sites = 'all'
    sites = {'A': ('1N', '18', '35', '48', '66', '129C')}
-   Titration(parameters, sites=sites)
+   if __name__ == "__main__":
+       Titration(parameters, sites=sites)
 
 .. object:: clean_pdb=True (boolean)
 
@@ -149,6 +153,28 @@ Monte Carlo Parameters
 .. object:: seed (int)
 
    Seed for the MC random generator
+
+.. object:: mcsteps=200000 (int)
+
+   Number of sampling steps per pH, excluding equilibration. With adaptive
+   stopping enabled this is a hard upper limit.
+
+.. object:: mc_convergence='balanced' (str)
+
+   By default, ``balanced`` (0.004) enables early stopping. Other modes
+   are ``conservative`` (0.003) and ``fast`` (0.005). The three numeric
+   targets are also accepted. Set ``mc_convergence = disabled`` to run
+   exactly ``mcsteps`` samples per pH as in earlier versions.
+
+   Each pH uses non-overlapping batches of 2,500 samples to estimate the
+   standard error of every site protonation and tautomer probability.
+   Checks start at 50,000 samples and repeat every 5,000. Three consecutive
+   checks with all estimates at or below the target allow stopping, no
+   earlier than 60,000 steps. Probabilities use the actual sample count,
+   available as ``calculation.mc_steps_by_ph`` in Python.
+
+   A small estimated error does not guarantee mixing or bound pKa error.
+   This setting is independent of the DelPhi ``convergence`` parameter.
 
 .. object:: pH='0,14' (str)
 
