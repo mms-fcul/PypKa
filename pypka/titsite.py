@@ -1,4 +1,3 @@
-from pypka.config import Config
 from pypka.constants import KBOLTZ, TERMINAL_OFFSET
 from pypka.tautomer import Tautomer
 
@@ -101,7 +100,7 @@ class Titsite:
         y = center[1]
         z = center[2]
         if boxsize:
-            if Config.delphi_params["pbc_dim"] != 2:
+            if self.molecule.config.delphi_params["pbc_dim"] != 2:
                 raise Exception(
                     "ERROR: The original center is only "
                     "needed for 2-dimensional calculation"
@@ -156,7 +155,7 @@ class Titsite:
         return reftau_prot_state
 
     def getCenterOriginal(self):
-        if Config.delphi_params["pbc_dim"] != 2:
+        if self.molecule.config.delphi_params["pbc_dim"] != 2:
             raise Exception(
                 "ERROR: The original center is only "
                 "needed for 2-dimensional calculation"
@@ -317,11 +316,11 @@ class Titsite:
         site1 = self
         pairs = [(site1, site2), (site2, site1)]
 
-        all_sites = Config.parallel_params.all_sites
+        all_sites = self.molecule.config.parallel_params.all_sites
 
-        interactions_look = Config.parallel_params.interactions_look
+        interactions_look = self.molecule.config.parallel_params.interactions_look
 
-        temperature = Config.pypka_params["temp"]
+        temperature = self.molecule.config.pypka_params["temp"]
         interactions = []
         for pair in pairs:
             site1 = pair[0]
@@ -341,7 +340,7 @@ class Titsite:
                     state1 = int(taut1.name[-1])
                     state2 = int(taut2.name[-1])
 
-                    if Config.debug:
+                    if self.molecule.config.debug:
                         print(
                             (nsite1, nsite2, state1, state2, taut1.name, taut2.name, gg)
                         )

@@ -50,7 +50,64 @@ CLI tests run in temporary directories and compare against the checked-in
 `pKas.out` and structure files beside each case's `parameters.dat`. Review
 changes to those references separately from changes to the calculation.
 
-## Calculation files
+## Running calculations
+
+Each `Titration` owns its parameters and results. Parallel DelPhi runs use
+`spawn` by default. In Python scripts, put the calculation under
+`if __name__ == "__main__":` as in the [API example](examples/API/run.py).
+Use `ncpus=1` for serial execution, or pass `mp_context` to `Titration`
+to use another multiprocessing context for DelPhi.
+
+Interaction and Monte Carlo kernels release the GIL and use up to `ncpus`
+threads sharing read-only numerical inputs. Small interaction workloads run
+serially to avoid thread overhead. Monte Carlo prepares state arrays and
+coupled pairs once per sweep, including when replaying saved energies. Each
+pH starts its own random number stream from the configured seed. When pH
+values do not divide evenly among workers, long simulations can pause and
+resume on another thread without repeating equilibration or resetting the
+random stream. The sampler caches current interaction indices, not energy
+sums, to preserve floating-point accumulation order. The saved-energy JSON
+format is unchanged.
+
+### Monte Carlo early stopping
+
+The CLI and Python API default to `balanced` (0.004). Choose `conservative`
+(0.003) for a tighter target or `fast` (0.005) for a looser one. These are
+absolute Monte Carlo standard error targets, not pKa error bounds. The
+corresponding numeric values are also accepted.
+
+To reproduce fixed-length runs, set `mc_convergence = disabled` in the CLI
+settings or pass `"mc_convergence": "disabled"` in the Python parameters.
+This runs exactly `mcsteps` samples at every pH.
+
+With a mode enabled, each pH stops independently after three successful
+checks or at `mcsteps`, whichever comes first. Inspect
+`calculation.mc_steps_by_ph` for actual sample counts excluding equilibration.
+Early stopping can change probabilities, final states and pKa estimates.
+
+### Calibrating MC early stopping (experiment)
+
+Run [calibrate_mc.py](examples/API/calibrate_mc.py) on one or more saved
+energy files, for example:
+
+```sh
+python examples/API/calibrate_mc.py --workers 4 tests/proteins/2A25_decoupledmc/energies.json
+```
+
+The experiment replays hypothetical stopping decisions on three 200,000-step
+trajectories per pH (0 to 14 in steps of 0.25). After 1,000 equilibration
+steps, it estimates Monte Carlo standard errors from non-overlapping batches
+of 2,500 samples. Starting at 50,000 samples, every 5,000 steps it checks
+whether all site protonation and tautomer probabilities meet the target.
+Three consecutive passes allow stopping, at 60,000 samples or later.
+
+The reference averages three separate 400,000-step runs per pH with different
+seeds. The table reports potential sampling steps saved (not elapsed time),
+the fraction reaching the cap, maximum absolute probability errors, and
+95th-percentile and maximum absolute errors for the first pKa reported in
+both runs. `crossings_changed` counts cases where only one run found a pKa.
+The reference is itself an estimate. Batch errors cannot rule out a trapped
+chain or guarantee pKa accuracy.
 
 Input and output paths are relative to the caller's working directory.
 Each calculation uses a private temporary directory for intermediate files.
