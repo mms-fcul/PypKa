@@ -231,7 +231,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/typing_extensions-4.16.0-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - pypi: ./
-      - pypi: git+https://github.com/pedrishi/NextGenPB?branch=nextgenpb-lite-pypka#c42046c83bdd29ac7a540b65f58fc4df4823e853
+      - pypi: git+https://github.com/concept-lab/NextGenPB?rev=72cb17ba33ceccd5df372d965a049babfa97d088#72cb17ba33ceccd5df372d965a049babfa97d088
       - pypi: https://files.pythonhosted.org/packages/02/36/ecc85bc96c273dc8a11273ed4782272975e6338d4a3e9228621175edf0e3/jaraco_functools-4.6.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/03/a2/03d05e41314b1367e214637e4a0fd1d9da95f419fe79207302cb6f5635ea/virtualenv-21.19.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/08/67/30808e5a2b39f253aa1683ea96361aeee0dfa149c5ec5b7365f4846f0310/tox-4.71.1-py3-none-any.whl
@@ -3056,7 +3056,7 @@ packages:
   - pdb2pqr==3.8.0 ; python_full_version >= '3.10'
   - numpy>=2,<3
   requires_python: '>=3.9,<3.15'
-- pypi: git+https://github.com/pedrishi/NextGenPB?branch=nextgenpb-lite-pypka#c42046c83bdd29ac7a540b65f58fc4df4823e853
+- pypi: git+https://github.com/concept-lab/NextGenPB?rev=72cb17ba33ceccd5df372d965a049babfa97d088#72cb17ba33ceccd5df372d965a049babfa97d088
   name: nextgenpb-lite
   version: 1.0.0
   requires_dist:

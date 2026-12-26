@@ -111,9 +111,8 @@ twine = "*"
 
 # Optional Poisson-Boltzmann solver (pb_solver = ngpb_lite). It is not published
 # on PyPI and needs a C++ toolchain with CGAL/Boost, so it is only offered here.
-# nextgenpb-lite supports Python 3.10-3.13. It is installed from a fork that
-# skips the mesh refinement passes that change nothing, which make the grid
-# construction ~2.5x faster without changing the results.
+# nextgenpb-lite supports Python 3.10-3.13. It is pinned to a commit of its
+# nextgenpb-lite branch.
 [tool.pixi.feature.ngpb.dependencies]
 cxx-compiler = "*"
 cmake = "*"
@@ -128,7 +127,7 @@ tbb-devel = "*"
 scikit-build-core = ">=0.10"
 
 [tool.pixi.feature.ngpb.pypi-dependencies]
-nextgenpb-lite = { git = "https://github.com/pedrishi/NextGenPB", branch = "nextgenpb-lite-pypka" }
+nextgenpb-lite = { git = "https://github.com/concept-lab/NextGenPB", rev = "72cb17ba33ceccd5df372d965a049babfa97d088" }
 
 [tool.pixi.feature.ngpb.pypi-options]
 no-build-isolation = ["nextgenpb-lite"]

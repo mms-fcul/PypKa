@@ -46,9 +46,7 @@ It is not available on PyPI and requires a C++ toolchain with CGAL and Boost
    pixi install -e ngpb
    pixi run -e ngpb pypka <PARAMETERS_FILE>
 
-The Pixi environment installs nextgenpb-lite from the
-`pedrishi/NextGenPB <https://github.com/pedrishi/NextGenPB/tree/nextgenpb-lite-pypka>`_
-fork, which only adds a performance fix to the upstream ``nextgenpb-lite`` branch.
+The Pixi environment installs a pinned commit of the ``nextgenpb-lite`` branch.
 nextgenpb-lite is distributed under the GPL-3.0-or-later.
 
 Via Docker
