@@ -4,7 +4,7 @@ version = "3.0.0a1"
 description = "A python module for flexible Poisson-Boltzmann based pKa calculations with proton tautomerism"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.9,<3.15"
-license = { text = "LGPL-3.0-only" }
+license = { text = "GPL-3.0-only" }
 authors = [
   { name = "Pedro Reis", email = "pdreis@fc.ul.pt" }
 ]
