@@ -256,10 +256,140 @@ def test_ngpb_lite_degenerate_mesh_is_an_error(tmp_path, monkeypatch):
     backend.config = SimpleNamespace(debug=False)
     backend.get_options = lambda acent, pqr_name: None
     backend.ngpb = SimpleNamespace(
-        run=lambda **kwargs: SimpleNamespace(
-            returncode=0, polarization_energy=0.0, num_quadrants=1
+        prepare=lambda **kwargs: SimpleNamespace(
+            solve=lambda charges: SimpleNamespace(
+                polarization_energy=0.0, num_quadrants=1
+            )
         )
     )
 
     with pytest.raises(Exception, match="degenerate mesh"):
         backend.solve(molecule, (0.0, 0.0, 0.0), "x.prm", "LOG_x")
+
+
+def test_ngpb_lite_prepares_each_geometry_once(tmp_path, monkeypatch):
+    from ctypes import c_double
+
+    from pypka.pb_backends.ngpb import NGPBBackend, NGPBMolecule
+
+    monkeypatch.chdir(tmp_path)
+    systems = []
+
+    class System:
+        def __init__(self, workdir, **kwargs):
+            self.workdir = Path(workdir)
+            self.charges = []
+            self.closed = False
+            systems.append(self)
+
+        def solve(self, charges):
+            self.charges.append(list(charges))
+            phi = self.workdir / "phi_on_atoms.txt"
+            phi.write_text("       1   0.000   0.000   0.000  2.5\n")
+            return SimpleNamespace(
+                polarization_energy=-1.0,
+                num_quadrants=10000,
+                output_files={"phi_on_atoms": phi},
+            )
+
+        def close(self):
+            self.closed = True
+
+    molecule = NGPBMolecule.__new__(NGPBMolecule)
+    molecule.float_type = c_double
+    molecule.natoms = 1
+    molecule.reset_data()
+    molecule.p_rad3[0] = 1.5
+
+    backend = NGPBBackend.__new__(NGPBBackend)
+    backend.config = SimpleNamespace(debug=False)
+    backend.get_options = lambda acent, pqr_name: acent
+    backend.ngpb = SimpleNamespace(prepare=System)
+
+    for x, charge in ((0.0, 1.0), (0.0, -0.5), (3.0, -0.5)):
+        molecule.p_atpos[0][0] = x
+        molecule.p_chrgv4[0] = charge
+        assert backend.solve(molecule, [0, 0, 0], "x.prm", "LOG_x") == (-1.0, [2.5])
+
+    assert [system.charges for system in systems] == [[[1.0], [-0.5]], [[-0.5]]]
+    assert [system.closed for system in systems] == [True, False]
+    backend.close()
+    assert systems[1].closed
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    "solver, ncpus, batches",
+    [
+        ("ngpb_lite", 1, [[0, 1, 2, 3], [4, 5]]),
+        ("ngpb_lite", 3, [[0, 1], [2, 3], [4, 5]]),
+        ("delphi4py", 1, [[0], [1], [2], [3], [4], [5]]),
+    ],
+)
+def test_pb_runs_are_grouped_by_site(monkeypatch, solver, ncpus, batches):
+    from pypka import concurrency
+
+    seen = []
+
+    def run_jobs(config, job, arguments, label, processes):
+        seen.extend(arguments)
+        return arguments
+
+    monkeypatch.setattr(concurrency, "run_jobs", run_jobs)
+    config = SimpleNamespace(
+        pypka_params=SimpleNamespace(ncpus=ncpus), delphi_params={"pb_solver": solver}
+    )
+    tautomers = [SimpleNamespace(site=site) for site in "AAAABB"]
+    assert concurrency.run_pb(config, tautomers, b"", None) == list(range(6))
+    assert seen == batches
+
+
+def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch):
+    from ctypes import c_double
+
+    ngpb = pytest.importorskip("nextgenpb_lite")
+    from pypka.pb_backends.ngpb import NGPBBackend, NGPBMolecule
+
+    monkeypatch.chdir(tmp_path)
+    prepare = Mock(wraps=ngpb.prepare)
+    monkeypatch.setattr(ngpb, "prepare", prepare)
+
+    params = DelPhiConfig()
+    params["pb_solver"] = "ngpb_lite"
+    params["scaleM"] = 2.0
+    params["gsize"] = 33
+    params["ionicstr"] = 0.1
+    backend = NGPBBackend(SimpleNamespace(delphi_params=params, debug=False))
+
+    # a carboxylic acid and its two protonated tautomers
+    atoms = [(0, 0, 0), (1.2, 0.3, 0), (-0.7, 1.1, 0), (1.9, -0.4, 0), (-1.6, 0.9, 0)]
+    tautomers = [
+        (0.27, -0.635, -0.635, 0.0, 0.0),
+        (0.53, -0.548, -0.38, 0.398, 0.0),
+        (0.53, -0.38, -0.548, 0.0, 0.398),
+    ]
+    molecule = NGPBMolecule.__new__(NGPBMolecule)
+    molecule.float_type = c_double
+    molecule.natoms = len(atoms)
+    molecule.reset_data()
+    for i, position in enumerate(atoms):
+        molecule.p_atpos[i][:] = position
+        molecule.p_rad3[i] = 1.5
+
+    def solve(charges):
+        molecule.p_chrgv4[:] = charges
+        return backend.solve(molecule, [0, 0, 0], "x.prm", "LOG_x")
+
+    reused = [solve(charges) for charges in tautomers]
+    assert prepare.call_count == 1
+
+    fresh = []
+    for charges in tautomers:
+        backend.close()
+        fresh.append(solve(charges))
+    backend.close()
+    assert prepare.call_count == 4
+
+    assert reused == fresh
+    assert len({energy for energy, _ in fresh}) == 3
+    assert all(any(potential) for _, potential in fresh)
