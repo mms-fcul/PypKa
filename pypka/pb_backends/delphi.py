@@ -81,7 +81,7 @@ class DelPhiBackend(PBBackend):
             logger.info("Adaptive DelPhi focusing: scales=%s", scales)
         params.focusing_scales = scales
 
-    def regular_run(self, molecule, acent, filename, logfile, ibctyp=None):
+    def regular_run(self, molecule, acent, filename, logfile, ibctyp):
         molecule.runDelPhi(
             scale=self.config.delphi_params["scaleM"],
             nonit=0,
@@ -143,7 +143,9 @@ class DelPhiBackend(PBBackend):
             for stage in stages[1:]:
                 checkDelPhiErrors(stage["outputfile"], "runDelPhi", self.config.debug)
         else:
-            self.regular_run(molecule, acent, filename, logfile)
+            self.regular_run(
+                molecule, acent, filename, logfile, ibctyp=params["bndcon"]
+            )
             checkDelPhiErrors(logfile, "runDelPhi", self.config.debug)
 
         return molecule.getSolvation(), molecule.getSitePotential()
