@@ -72,6 +72,8 @@ def test_save_from_pb_and_replay(tmp_path):
         epsin=2,
         pH="0,14",
         pHstep=1,
+        gsize=41,
+        scaleM=2,
         isoelectric_point=True,
     )
     original = Titration(dict(params, save_mc_energies=str(path)))
