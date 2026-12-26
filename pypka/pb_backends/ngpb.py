@@ -1,5 +1,6 @@
 import os
 import shutil
+import subprocess
 import tempfile
 from ctypes import addressof, c_char, c_double, c_int, memmove, sizeof
 
@@ -24,6 +25,10 @@ PROBE_RADIUS = 1.4
 # solute spans. The lower PERFIL2, the farther the outer boundary.
 PERFIL1 = 0.8
 PERFIL2 = 0.2
+
+# Last system solved by this process, as (geometry, system). It is reused if only
+# the charges change, as is the case among the tautomers of a site.
+_prepared: list = []
 
 
 def _import_ngpb():
@@ -374,26 +379,22 @@ class NGPBBackend(PBBackend):
         return self.ngpb.PBOptions(**options)
 
     @staticmethod
-    def write_pqr(molecule, path):
-        """Writes the atoms ngpb-lite can handle and returns their indexes."""
-        indexes = []
+    def write_pqr(molecule, indexes, path):
+        """Writes the atoms with the given indexes."""
         lines = []
-        for i in range(molecule.natoms):
+        for number, i in enumerate(indexes, 1):
             radius = pqr_radius(molecule, i)
-            if radius is None:
-                continue
             charge = molecule.p_chrgv4[i]
 
             atinf = molecule.atinf[i].value.decode()
             name = atinf[0:5].strip().replace(" ", "_") or "X"
             res = atinf[6:9].strip().replace(" ", "_") or "UNK"
-            indexes.append(i)
             lines.append(
                 "ATOM {:>6d} {} {} A {:>4d} {:8.3f} {:8.3f} {:8.3f} {:9.5f} {:8.4f}\n".format(
-                    len(indexes),
+                    number,
                     name,
                     res,
-                    len(indexes),
+                    number,
                     molecule.p_atpos[i][0],
                     molecule.p_atpos[i][1],
                     molecule.p_atpos[i][2],
@@ -405,8 +406,6 @@ class NGPBBackend(PBBackend):
         with open(path, "w") as f:
             f.writelines(lines)
             f.write("END\n")
-
-        return indexes
 
     @staticmethod
     def read_site_potential(path, indexes, natoms):
@@ -422,23 +421,39 @@ class NGPBBackend(PBBackend):
         return sitpot
 
     def solve(self, molecule, acent, filename, logfile):
-        workdir = tempfile.mkdtemp(prefix=logfile + "_", dir=os.getcwd())
+        # atoms that ngpb-lite can handle
+        indexes = [
+            i for i in range(molecule.natoms) if pqr_radius(molecule, i) is not None
+        ]
+        options = self.get_options(acent, "system.pqr")
+        geometry = (options, indexes, bytes(molecule.p_atpos), bytes(molecule.p_rad3))
 
-        pqr_name = os.path.join(workdir, "system.pqr")
-        indexes = self.write_pqr(molecule, pqr_name)
+        system = None
+        if _prepared and _prepared[0][0] == geometry and not self.config.debug:
+            _, system = _prepared.pop()
+            workdir = system.workdir
+        else:
+            self.close()
+            workdir = tempfile.mkdtemp(prefix=logfile + "_", dir=os.getcwd())
+            self.write_pqr(molecule, indexes, os.path.join(workdir, "system.pqr"))
 
-        result = self.ngpb.run(
-            options=self.get_options(acent, pqr_name),
-            workdir=workdir,
-            omp_num_threads=1,
-            check=False,
-        )
-        if result.returncode != 0 or result.polarization_energy is None:
+        try:
+            if system is None:
+                system = self.ngpb.prepare(
+                    options=options, workdir=workdir, omp_num_threads=1
+                )
+            # same precision as in the pqr file
+            result = system.solve(round(molecule.p_chrgv4[i], 5) for i in indexes)
+            if result.polarization_energy is None:
+                raise subprocess.CalledProcessError(
+                    0, "ngpb-lite", result.stdout, result.stderr
+                )
+        except subprocess.CalledProcessError as err:
             raise Exception(
                 "ngpb-lite failed (exit code {0}) in {1}:\n{2}\n{3}".format(
-                    result.returncode, workdir, result.stdout[-2000:], result.stderr
+                    err.returncode, workdir, err.stdout[-2000:], err.stderr
                 )
-            )
+            ) from err
 
         # ngpb-lite does not refine the mesh when the local box is much smaller
         # than the outer box, and then returns zero potentials without an error
@@ -453,11 +468,16 @@ class NGPBBackend(PBBackend):
             result.output_files["phi_on_atoms"], indexes, molecule.natoms
         )
 
-        # the files are kept if the run fails
-        if not self.config.debug:
-            shutil.rmtree(workdir, ignore_errors=True)
-
+        _prepared.append((geometry, system))
         return result.polarization_energy, sitpot
+
+    def close(self):
+        # the files of failed runs are kept, as these are not in _prepared
+        while _prepared:
+            _, system = _prepared.pop()
+            system.close()
+            if not self.config.debug:
+                shutil.rmtree(system.workdir, ignore_errors=True)
 
     def solve_titrating_molecule(self, molecule, acent, filename, logfile):
         return self.solve(molecule, acent, filename, logfile)
