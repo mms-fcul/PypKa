@@ -5,6 +5,8 @@ from pathlib import Path
 from pypka.clean.formats import new_pqr_line, normalize_records
 
 _TERMINAL_PATCHES = {"NTER", "CTER", "GLYP", "PROP"}
+# pdb2pqr 3.6, used with Python 3.9, only keeps the last three letters.
+_TERMINAL_PATCHES |= {name[1:] for name in _TERMINAL_PATCHES}
 
 
 def normalize_structure(source, destination, report):
