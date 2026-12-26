@@ -104,8 +104,44 @@ def test_charge_sets_differ_by_one_proton(family, sts, residue):
     )
     for pka, charges in neutral:
         assert math.isfinite(pka)
+        if residue == "NTR":  # an uncalibrated value is far below this
+            assert 7 < pka < 10
         assert charges.keys() == charged.keys()
         assert sum(charges.values()) == pytest.approx(0, abs=2e-3)
+
+
+@pytest.mark.parametrize("name", ["DataBaseT.crg", "DataBaseT.siz"])
+@pytest.mark.parametrize("family", ["G54A7", "CHARMM36m", "AMBER14SB"])
+def test_database_values_are_in_the_columns_delphi_reads(family, name):
+    start = 10 if name.endswith(".crg") else 9
+    lines = (PACKAGE / family / name).read_text().splitlines()
+    header = next(i for i, line in enumerate(lines) if line.startswith("atom__"))
+    seen = set()
+    # DelPhi stops at a comment below the header.
+    for line in lines[header + 1 :]:
+        atom, residue, value = line.split()
+        assert (atom, residue) == (line[:6].strip(), line[6:9].strip())
+        assert float(line[start:]) == float(value)
+        assert (atom, residue) not in seen, line
+        seen.add((atom, residue))
+
+
+@pytest.mark.parametrize(
+    "family, residue", [(f, residue) for f, sts, residue in CHARGE_SETS if sts == "sts"]
+)
+def test_database_and_tautomer_charges_agree(family, residue):
+    if residue in ("SER", "THR"):
+        pytest.skip("their states are not in the database")
+    database = {}
+    for line in (PACKAGE / family / "DataBaseT.crg").read_text().splitlines():
+        if not line.startswith(("!", "atom__")):
+            atom, name, value = line.split()
+            database.setdefault(name, {})[atom] = float(value)
+    for i, (_, charges) in enumerate(read_states(PACKAGE / family / "sts", residue)):
+        state = database[f"{residue[:2]}{i}"]
+        assert {atom: state[atom] for atom in charges} == pytest.approx(
+            charges, abs=1.1e-3
+        )
 
 
 def test_threaded_interactions_preserve_row_order():
