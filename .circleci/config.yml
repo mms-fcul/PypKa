@@ -56,11 +56,11 @@ jobs:
             fi
       - install_pixi
       - run:
-          name: run fast tests on << parameters.python_env >>
+          name: run tests on << parameters.python_env >>
           command: |
             set -e
             source "$BASH_ENV"
-            pixi run --locked -e << parameters.python_env >> test_fast
+            pixi run --locked -e << parameters.python_env >> test
       - run:
           name: Smoke test installed wheel on << parameters.python_env >>
           command: pixi run --locked -e << parameters.python_env >> python .circleci/check_wheel.py

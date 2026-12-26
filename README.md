@@ -34,9 +34,10 @@ wheel includes the preparation tables and atom naming rules:
 
 ```bash
 pixi install
-pixi run test_fast  # CircleCI subset
-pixi run test       # full regression suite
-pixi run lint       # mypy and flake8, also run by CircleCI
+pixi run test           # default suite, also run by CircleCI (under a minute)
+pixi run test_old_fast  # previous end-to-end regressions on small systems
+pixi run test_old_full  # all previous end-to-end regressions, slow
+pixi run lint           # mypy and flake8, also run by CircleCI
 ```
 
 PypKa supports CPython 3.9 through 3.14. One Pixi environment is provided per

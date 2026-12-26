@@ -84,10 +84,21 @@ Ready to contribute? Here's how to set up `pypka` for local development.
     $ pixi run lint
     $ pixi run test
 
-   CircleCI runs ``test_fast`` on Python 3.9 through 3.14. It covers the
-   KTP CLI and API calculations, invalid pH ranges and PKAD-R scoring.
-   To reproduce one job, run ``pixi run --locked -e py312 test_fast``.
-   Use ``pixi run test`` for the full suite, including larger proteins.
+   CircleCI runs the same tests on Python 3.9 through 3.14. To reproduce one
+   job, run ``pixi run --locked -e py312 test``.
+
+   The default tests check each stage against an independent answer:
+   DelPhi against the analytic potential of an ion, the Monte Carlo sampler
+   against exact enumeration, and the energies against a direct sum over atoms.
+   For the last one, the ``coulomb`` fixture replaces DelPhi by the closed-form
+   solver in ``tests/reference.py``, so a complete titration takes well under a
+   second. Prefer it for new tests and only add a DelPhi run when the solver
+   itself matters. Known bugs are strict ``xfail`` tests: remove the marker
+   when fixing them.
+
+   ``pixi run test_old_full`` runs all the previous end-to-end regressions in
+   ``tests/old``, including large and slow systems. ``pixi run test_old_fast``
+   skips the ones marked as ``slow``.
 
    ``lint`` runs mypy and flake8 with the settings in ``.mypy.ini`` and
    ``.flake8``. To reproduce the CircleCI job, run
