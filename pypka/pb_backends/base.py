@@ -46,3 +46,6 @@ class PBBackend:
         Takes and returns the same as solve_titrating_molecule
         """
         raise NotImplementedError
+
+    def close(self):
+        """Frees what was kept to speed up the following calculations."""
