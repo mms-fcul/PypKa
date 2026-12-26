@@ -40,7 +40,7 @@ class DelPhiBackend(PBBackend):
         molecule.runDelPhi(
             scale=self.config.delphi_params["scaleM"],
             nonit=0,
-            nlit=500,
+            nlit=self.config.delphi_params["nlit_fine"],
             relpar=0,
             relfac=0,
             acent=acent,
@@ -85,7 +85,7 @@ class DelPhiBackend(PBBackend):
                 {
                     "scale": params["scaleM"],
                     "scale_prefocus": params["scaleP"],
-                    "nlit": 500,
+                    "nlit": params["nlit_fine"],
                     "nonit": 0,
                     "relfac": 0,
                     "relpar": 0,
