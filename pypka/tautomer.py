@@ -439,8 +439,8 @@ class Tautomer(object):
                     p_atpos[site_atom_position][1] += offset_y
                     p_atpos[site_atom_position][2] += offset_z
 
-                    p_atpos[atom_position] = self.putInsideBox(
-                        p_atpos[atom_position], box_x, box_y
+                    p_atpos[site_atom_position] = self.putInsideBox(
+                        p_atpos[site_atom_position], box_x, box_y
                     )
 
                 # p_chrgv4[site_atom_position] = round(p_chrgv4[site_atom_position], 3)

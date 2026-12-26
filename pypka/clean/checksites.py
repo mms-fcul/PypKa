@@ -312,6 +312,18 @@ def check_integrity(config, resname, res_atoms, is_titrating, ter=None):  # noqa
     return integrity_ter, integrity
 
 
+def make_whole(points, origin, box):
+    """Move each point to its periodic image in x and y closest to the origin."""
+    return [
+        [
+            value - edge * round((value - start) / edge)
+            for value, start, edge in zip(point[:2], origin, box)
+        ]
+        + [point[2]]
+        for point in points
+    ]
+
+
 def make_delphi_inputfile(config, f_in, f_out, molecules, fixed_sites):  # noqa: C901
     def getMaxCoords(coords, max_coords):
         x, y, z = coords
@@ -481,10 +493,16 @@ def make_delphi_inputfile(config, f_in, f_out, molecules, fixed_sites):  # noqa:
         molecule = molecules[chain]
         for site in site_positions[chain]:
             if site in list(molecule.sites.keys()):
+                atoms = site_positions[chain][site]
+                hydrogens = site_Hs[chain][site]
+                if config.delphi_params["pbc_dim"] == 2:
+                    origin = atoms[0]
+                    atoms = make_whole(atoms, origin, box)
+                    hydrogens = make_whole(hydrogens, origin, box)
                 pos_max = [-9999990, -999999, -999999]
                 pos_min = [999999, 999999, 999999]
                 focus_center = [0, 0, 0]
-                for atom in site_positions[chain][site]:
+                for atom in atoms:
                     for i in range(3):
                         if pos_max[i] < atom[i]:
                             pos_max[i] = atom[i]
@@ -501,14 +519,14 @@ def make_delphi_inputfile(config, f_in, f_out, molecules, fixed_sites):  # noqa:
                 else:
                     molecule.sites[site].addCenter(focus_center)
                 hx, hy, hz = 0, 0, 0
-                nHs = len(site_Hs[chain][site])
+                nHs = len(hydrogens)
                 if nHs == 0:
                     sitename = molecule.sites[site].getName()
                     raise Exception(
                         "Site {1}{0} appears "
                         "to have no Hydrogen atoms".format(site, sitename)
                     )
-                for h in site_Hs[chain][site]:
+                for h in hydrogens:
                     hx += h[0]
                     hy += h[1]
                     hz += h[2]
