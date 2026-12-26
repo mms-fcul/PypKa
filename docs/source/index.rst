@@ -60,7 +60,7 @@ PypKa can be `easily installed <gettings_started/installation.html>`_ using the 
 package manager.
 
 Source code is freely available at `GitHub <https://github.com/mms-fcul/PypKa>`_
-under the LGPL-3.0 license. The package can be installed from `PyPi
+under the GPL-3.0 license. The package can be installed from `PyPi
 <https://pypi.org/project/pypka/>`_.
 
 =================

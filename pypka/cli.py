@@ -103,7 +103,7 @@ A python module for flexible Poisson-Boltzmann based pKa calculations with proto
 
 Documentation can be found at https://pypka.readthedocs.io/en/latest/
 
-PypKa is distributed under a LGPL-3.0, however delphi4py depends on DelPhi which is proprietary.
+PypKa is distributed under the GPL-3.0, however delphi4py depends on DelPhi which is proprietary.
 To use DelPhi the user is required to download the DelPhi license
 https://honiglab.c2b2.columbia.edu/software/cgi-bin/software.pl?input=DelPhi
 The optional nextgenpb-lite solver (pb_solver = ngpb_lite) is distributed under the

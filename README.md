@@ -161,7 +161,7 @@ For more info check [CONTRIBUTING](./CONTRIBUTING.rst)
 
 ## License
 
-  pypka is distributed under a [LGPL-3.0](./LICENSE), however delphi4py depends on
+  pypka is distributed under the [GPL-3.0](./LICENSE), however delphi4py depends on
   DelPhi which is proprietary. To use DelPhi the user is required to
   download the DelPhi license
   [here](https://honiglab.c2b2.columbia.edu/software/cgi-bin/software.pl?input=DelPhi)
