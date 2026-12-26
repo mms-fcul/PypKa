@@ -54,16 +54,10 @@ def solve_ion(tmp_path, monkeypatch):
         ("solve_model_compound", 4, 0.03),
         # The coarse run of focusing limits the accuracy.
         ("solve_titrating_molecule", 3, 0.07),
-        pytest.param(
-            "solve_titrating_molecule",
-            4,
-            0.03,
-            marks=pytest.mark.xfail(
-                raises=TypeError, strict=True, reason="bndcon is passed as None"
-            ),
-        ),
+        ("solve_titrating_molecule", 2, 0.03),
+        ("solve_titrating_molecule", 4, 0.03),
     ],
-    ids=["model", "focusing", "whole"],
+    ids=["model", "focusing", "dipolar", "coulombic"],
 )
 def test_delphi_matches_analytic_ion(
     solve_ion, ionic_strength, method, bndcon, tolerance
