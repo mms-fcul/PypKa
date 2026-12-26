@@ -665,9 +665,10 @@ class DelPhiConfig(ParametersDict):
 
         # Poisson-Boltzmann solver: "delphi4py" or "ngpb_lite"
         self.pb_solver = "delphi4py"
-        # ngpb_lite only. "local": fine octree only around the titrating site
+        # ngpb_lite only. "graded": finest around the charged atoms of the site
+        # "local": fine octree only in a box around the titrating site
         # "octree": uniform fine octree covering the whole solute
-        self.ngpb_mesh = "local"
+        self.ngpb_mesh = "graded"
 
         self.input_type = {
             "perfil": float,

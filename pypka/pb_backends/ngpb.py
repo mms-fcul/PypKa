@@ -14,7 +14,12 @@ DELPHI_TEMPERATURE = 297.3342119
 MIN_RADIUS = 0.001
 
 # ngpb-lite meshes
-MESH_SHAPES = {"octree": 0, "local": 3}
+MESH_SHAPES = {"octree": 0, "local": 3, "graded": 3}
+
+# Graded mesh: distances (A) to the charged atoms of the site within which the cells
+# are at most 1, 2 and 4 times 1/scaleM wide, and maximum width (A) in the molecule.
+GRADED_RADII = (4.0, 8.0, 12.0)
+GRADED_MAX_CELL = 2.0
 
 # A mesh with fewer quadrants was not refined around the molecule
 MIN_QUADRANTS = 4096
@@ -204,6 +209,7 @@ class NGPBMolecule:
                 f.write("\n".join(warnings) + "\n")
 
     def reset_data(self):
+        self.charged_atoms = []
         self.p_atpos = (self.float_type * 3 * self.natoms)()
         self.p_rad3 = (self.float_type * self.natoms)()
         self.p_chrgv4 = (self.float_type * self.natoms)()
@@ -288,9 +294,10 @@ class NGPBMolecule:
 class NGPBBackend(PBBackend):
     """ngpb-lite: finite element solver on an adaptive octree mesh.
 
-    There is no focusing. The fine mesh is either restricted to a box around
-    the titrating site ("local") or uniform around the whole molecule
-    ("octree"). The model compound always uses the same mesh type.
+    There is no focusing. The fine mesh is either restricted to the surroundings
+    of the charged atoms of the site ("graded") or to a box around the site
+    ("local"), or uniform around the whole molecule ("octree"). The model
+    compound always uses the same mesh type.
     """
 
     name = "ngpb_lite"
@@ -376,15 +383,22 @@ class NGPBBackend(PBBackend):
                 cy_foc=acent[1],
                 cz_foc=acent[2],
             )
+        elif mesh == "graded":
+            options.update(refine_radii=GRADED_RADII, max_cell=GRADED_MAX_CELL)
         return self.ngpb.PBOptions(**options)
 
     @staticmethod
     def write_pqr(molecule, indexes, path):
-        """Writes the atoms with the given indexes."""
+        """Writes the atoms with the given indexes.
+
+        The charges only tell which atoms the graded mesh is refined around, as
+        the actual ones are given to each solve.
+        """
+        charged = set(molecule.charged_atoms)
         lines = []
         for number, i in enumerate(indexes, 1):
             radius = pqr_radius(molecule, i)
-            charge = molecule.p_chrgv4[i]
+            charge = float(i in charged)
 
             atinf = molecule.atinf[i].value.decode()
             name = atinf[0:5].strip().replace(" ", "_") or "X"
@@ -426,7 +440,13 @@ class NGPBBackend(PBBackend):
             i for i in range(molecule.natoms) if pqr_radius(molecule, i) is not None
         ]
         options = self.get_options(acent, "system.pqr")
-        geometry = (options, indexes, bytes(molecule.p_atpos), bytes(molecule.p_rad3))
+        geometry = (
+            options,
+            indexes,
+            molecule.charged_atoms,
+            bytes(molecule.p_atpos),
+            bytes(molecule.p_rad3),
+        )
 
         system = None
         if _prepared and _prepared[0][0] == geometry and not self.config.debug:

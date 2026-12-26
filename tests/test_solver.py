@@ -326,7 +326,20 @@ def test_pb_runs_are_grouped_by_site(monkeypatch, solver, ncpus, batches):
     assert seen == batches
 
 
-def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch):
+def test_charged_atoms_are_those_of_all_the_tautomers():
+    from pypka.titsite import Titsite
+
+    site = Titsite(1, None)
+    site.tautomers = {
+        "AS1": SimpleNamespace(charge_set={"CB": 0.0, "OD1": -0.4, "HD1": 0.4}),
+        "AS2": SimpleNamespace(charge_set={"CB": 0.0, "OD1": 0.0, "HD1": 0.0}),
+    }
+    site.ref_tautomer = SimpleNamespace(charge_set={"CB": 0.0, "OD2": -0.6})
+    assert site.getChargedAtomNames() == {"OD1", "HD1", "OD2"}
+
+
+@pytest.mark.parametrize("mesh", ["graded", "local"])
+def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch, mesh):
     from ctypes import c_double
 
     ngpb = pytest.importorskip("nextgenpb_lite")
@@ -338,6 +351,7 @@ def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch):
 
     params = DelPhiConfig()
     params["pb_solver"] = "ngpb_lite"
+    params["ngpb_mesh"] = mesh
     params["scaleM"] = 2.0
     params["gsize"] = 33
     params["ionicstr"] = 0.1
@@ -357,6 +371,7 @@ def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch):
     for i, position in enumerate(atoms):
         molecule.p_atpos[i][:] = position
         molecule.p_rad3[i] = 1.5
+    molecule.charged_atoms = list(range(len(atoms)))
 
     def solve(charges):
         molecule.p_chrgv4[:] = charges

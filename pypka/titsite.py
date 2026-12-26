@@ -131,6 +131,13 @@ class Titsite:
         except the tautomers of reference"""
         return list(self.tautomers.values())
 
+    def getChargedAtomNames(self):
+        """Names of the atoms that are charged in at least one tautomer."""
+        tautomers = [*self.tautomers.values(), self.ref_tautomer]
+        return {
+            name for t in tautomers for name, charge in t.charge_set.items() if charge
+        }
+
     def getNTautomers(self):
         return len(self.getTautomers())
 
