@@ -303,7 +303,7 @@ def test_ngpb_lite_prepares_each_geometry_once(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "solver, ncpus, batches",
     [
-        ("ngpb_lite", 1, [[0, 1, 2, 3], [4, 5]]),
+        ("ngpb_lite", 1, [[2, 3, 4, 5], [0, 1]]),
         ("ngpb_lite", 3, [[0, 1], [2, 3], [4, 5]]),
         ("delphi4py", 1, [[0], [1], [2], [3], [4], [5]]),
     ],
@@ -315,15 +315,19 @@ def test_pb_runs_are_grouped_by_site(monkeypatch, solver, ncpus, batches):
 
     def run_jobs(config, job, arguments, label, processes):
         seen.extend(arguments)
-        return arguments
+        return [[(name, i) for i in batch] for name, batch in arguments]
 
     monkeypatch.setattr(concurrency, "run_jobs", run_jobs)
     config = SimpleNamespace(
         pypka_params=SimpleNamespace(ncpus=ncpus), delphi_params={"pb_solver": solver}
     )
-    tautomers = [SimpleNamespace(site=site) for site in "AAAABB"]
-    assert concurrency.run_pb(config, tautomers, b"", None) == list(range(6))
-    assert seen == batches
+    tautomers = [SimpleNamespace(site=site) for site in "AABBBB"]
+    model, whole = "CalcPotentialTautomer", "CalcPotentialTitratingMolecule"
+    assert concurrency.run_pb(config, tautomers, b"", None) == [
+        (model, i, whole, i) for i in range(6)
+    ]
+    # the whole molecule takes longer, as do the sites with more tautomers
+    assert seen == [(name, batch) for name in (whole, model) for batch in batches]
 
 
 def test_charged_atoms_are_those_of_all_the_tautomers():
