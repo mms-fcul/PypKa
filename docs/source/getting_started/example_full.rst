@@ -45,9 +45,8 @@ Complete Parameters File Template
    scaleP = 1           # inverse grid size of big grid
    scaleM = 4           # inverse grid size of small grid
    bndcon = 3           # DelPhi type of boundary condition for the big grid. 3 for Coulombic
-   convergence = 1e-4   # PB convergence criterion
-   nlit = 500           # Number of linear iterations in the coarse focusing stage
-   nlit_fine = 500      # Number of linear iterations in the finest runs
+   convergence = 0.01   # PB convergence criterion
+   nlit = 500           # Number of linear iterations
    nonit = 0            # Number of non-linear iterations
    relfac = 0.75        # DelPhi spectral radius
    relpar = 0.75        # DelPhi relaxation parameter in non-linear iteration convergence process.

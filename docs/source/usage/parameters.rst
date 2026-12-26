@@ -99,18 +99,11 @@ Poisson-Boltzmann Parameters
 
    DelPhi number of non-linear iterations.
 
-.. object:: nlit=500 (int)
+.. object:: nlit=500 (float)
 
-   DelPhi maximum number of linear iterations in the coarse focusing stage.
-
-.. object:: nlit_fine=500 (int)
-
-   DelPhi maximum number of linear iterations in the finest runs: the focused
-   stage, the model compounds and the single-stage runs. A run stops at this
-   limit even if :py:data:`convergence` has not been reached, so raise it when
-   the DelPhi logs end at exactly this iteration count.
+   DelPhi number of linear iterations.
    
-.. object:: convergence=1e-4 (float)
+.. object:: convergence=0.01 (float)
 
    DelPhi convergence threshold for maximum change of potential.
     

@@ -2,34 +2,34 @@ REMARK     PypKa assigned protonation states @ pH 7.0
 REMARK     Residue    Avg Prot   State Prob    Taut Prob
 REMARK     NTR  1         0.89         0.89         0.89
 REMARK     GLU  6         0.00         1.00         1.00
-REMARK     SER  7         1.00         1.00         0.46
+REMARK     SER  7         1.00         1.00         0.45
 REMARK     SER  17        1.00         1.00         0.34
 REMARK     SER  21        1.00         1.00         0.46
 REMARK     CYS  22        1.00         1.00         0.36
 REMARK     SER  25        1.00         1.00         0.46
 REMARK     LYS  218       1.00         1.00         1.00
-REMARK     SER  219       1.00         1.00         0.45
+REMARK     SER  219       1.00         1.00         0.44
 REMARK     CTR  220       0.00         1.00         1.00
 REMARK     CYS  220       1.00         1.00         0.37
-REMARK     NTR  1         0.89         0.89         0.89
-REMARK     THR  5         1.00         1.00         0.50
+REMARK     NTR  1         0.90         0.90         0.90
+REMARK     THR  5         1.00         1.00         0.51
 REMARK     SER  7         1.00         1.00         0.44
-REMARK     SER  9         1.00         1.00         0.42
+REMARK     SER  9         1.00         1.00         0.41
 REMARK     SER  12        1.00         1.00         0.36
 REMARK     SER  14        1.00         1.00         0.38
 REMARK     ASP  17        0.00         1.00         1.00
-REMARK     THR  20        1.00         1.00         0.40
-REMARK     THR  22        1.00         1.00         0.36
+REMARK     THR  20        1.00         1.00         0.39
+REMARK     THR  22        1.00         1.00         0.37
 REMARK     CYS  23        0.99         0.99         0.36
 REMARK     GLU  214       0.00         1.00         1.00
 REMARK     CTR  215       0.00         1.00         1.00
 REMARK     CYS  215       1.00         1.00         0.38
 REMARK     NTR  332       0.86         0.86         0.86
-REMARK     HIS  332       0.11         0.89         0.72
+REMARK     HIS  332       0.12         0.88         0.71
 REMARK     THR  333       1.00         1.00         0.47
-REMARK     CYS  336       0.99         0.99         0.33
+REMARK     CYS  336       0.99         0.99         0.34
 REMARK     GLU  340       0.00         1.00         1.00
-REMARK     CYS  525       0.96         0.96         0.34
+REMARK     CYS  525       0.96         0.96         0.33
 REMARK     CTR  527       0.00         1.00         1.00
 REMARK     LYS  527       1.00         1.00         1.00
 ATOM      1 N    HIE E 332      -4.830  82.374  30.985
@@ -906,7 +906,7 @@ ATOM    960 CB   THR L  20      -1.986  42.650 -25.713
 ATOM    961 OG1  THR L  20      -3.326  42.439 -26.175
 ATOM    962 CG2  THR L  20      -1.130  43.164 -26.864
 ATOM    963 H    THR L  20      -1.747  39.906 -26.797
-ATOM    964 HG1  THR L  20      -3.320  41.939 -27.047
+ATOM    964 HG1  THR L  20      -3.790  43.320 -26.313
 ATOM    965 N    ILE L  21      -2.100  40.662 -22.921
 ATOM    966 HD13 ILE L  21      -0.015  37.349 -20.905
 ATOM    967 HD12 ILE L  21      -0.627  36.139 -21.813

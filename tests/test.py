@@ -499,34 +499,6 @@ def test_workspace_cleanup_after_failure(tmp_path, monkeypatch):
     assert not workspaces[0].exists()
 
 
-def test_nlit_fine_only_applies_to_the_finest_runs(tmp_path):
-    from unittest.mock import Mock
-
-    from pypka.config import DelPhiConfig
-    from pypka.pb_backends.delphi import DelPhiBackend
-
-    params = DelPhiConfig()
-    assert params["nlit"] == params["nlit_fine"] == 500
-    params["nlit"] = 300
-    params["nlit_fine"] = 700
-    backend = DelPhiBackend(SimpleNamespace(delphi_params=params, debug=False))
-
-    molecule = Mock()
-    (tmp_path / "LOG_site").touch()
-    backend.solve_titrating_molecule(
-        molecule, [0, 0, 0], "site", str(tmp_path / "LOG_site")
-    )
-    stages = molecule.runFocusing.call_args.kwargs["params"]
-    assert [stage["nlit"] for stage in stages] == [300, 700]
-
-    molecule = Mock()
-    (tmp_path / "LOG_model").touch()
-    backend.solve_model_compound(
-        molecule, [0, 0, 0], "model", str(tmp_path / "LOG_model")
-    )
-    assert molecule.runDelPhi.call_args.kwargs["nlit"] == 700
-
-
 def test_ngpb_lite_rejects_periodic_boundaries():
     from pypka.config import DelPhiConfig
 
@@ -798,38 +770,38 @@ class TestAPI(object):
 
     def test_api_antibody(self):
         results = [
-            ("NTR", 5001, 4, (0.89484, 0.89484), 3, 0.89484),
-            ("GLU", 6, 5, (0.99884, 0.99884), 4, 0.00116),
-            ("SER", 7, 3, (1.0, 0.461085), 1, 1.0),
-            ("SER", 17, 3, (1.0, 0.340395), 0, 1.0),
-            ("SER", 21, 3, (1.0, 0.462395), 1, 1.0),
-            ("CYS", 22, 2, (0.996675, 0.3576), 1, 0.996675),
-            ("SER", 25, 2, (1.0, 0.458615), 2, 1.0),
-            ("LYS", 218, 4, (0.99983, 0.99983), 3, 0.99983),
-            ("SER", 219, 1, (1.0, 0.448805), 0, 1.0),
-            ("CTR", 5220, 5, (0.9999, 0.9999), 4, 0.0001),
-            ("CYS", 220, 3, (0.998925, 0.373515), 2, 0.998925),
-            ("NTR", 5001, 4, (0.89471, 0.89471), 3, 0.89471),
-            ("THR", 5, 3, (1.0, 0.503795), 1, 1.0),
-            ("SER", 7, 1, (1.0, 0.44116), 1, 1.0),
-            ("SER", 9, 3, (1.0, 0.41737), 2, 1.0),
-            ("SER", 12, 3, (1.0, 0.364675), 2, 1.0),
-            ("SER", 14, 2, (1.0, 0.377045), 2, 1.0),
-            ("ASP", 17, 5, (0.999725, 0.999725), 4, 0.000275),
-            ("THR", 20, 3, (1.0, 0.403795), 1, 1.0),
-            ("THR", 22, 3, (1.0, 0.36115), 0, 1.0),
-            ("CYS", 23, 2, (0.99193, 0.358415), 0, 0.99193),
-            ("GLU", 214, 5, (0.99811, 0.99811), 4, 0.00189),
-            ("CTR", 5215, 5, (0.99987, 0.99987), 4, 0.00013),
-            ("CYS", 215, 2, (0.99893, 0.375725), 0, 0.99893),
-            ("NTR", 5332, 4, (0.85553, 0.85553), 3, 0.85553),
-            ("HIS", 332, 2, (0.886375, 0.72362), 1, 0.113625),
-            ("THR", 333, 2, (1.0, 0.47312), 2, 1.0),
-            ("CYS", 336, 3, (0.985015, 0.334045), 2, 0.985015),
-            ("GLU", 340, 5, (0.997955, 0.997955), 4, 0.002045),
-            ("CYS", 525, 1, (0.959475, 0.3365), 2, 0.959475),
-            ("CTR", 5527, 5, (1.0, 1.0), 4, 0.0),
-            ("LYS", 527, 4, (0.99985, 0.99985), 3, 0.99985),
+            ("NTR", 5001, 4, (0.88846, 0.88846), 3, 0.88846),
+            ("GLU", 6, 5, (0.998505, 0.998505), 4, 0.001495),
+            ("SER", 7, 3, (1.0, 0.45467), 2, 1.0),
+            ("SER", 17, 3, (1.0, 0.34015), 2, 1.0),
+            ("SER", 21, 3, (1.0, 0.464745), 1, 1.0),
+            ("CYS", 22, 2, (0.9968049999999999, 0.355375), 2, 0.996805),
+            ("SER", 25, 2, (1.0, 0.46098), 0, 1.0),
+            ("LYS", 218, 4, (0.999715, 0.999715), 3, 0.999715),
+            ("SER", 219, 1, (1.0, 0.43931), 1, 1.0),
+            ("CTR", 5220, 5, (0.999825, 0.999825), 4, 0.000175),
+            ("CYS", 220, 3, (0.99836, 0.37497), 1, 0.99836),
+            ("NTR", 5001, 4, (0.8957, 0.8957), 2, 0.8957),
+            ("THR", 5, 3, (1.0, 0.510925), 1, 1.0),
+            ("SER", 7, 1, (1.0, 0.43918), 1, 1.0),
+            ("SER", 9, 3, (1.0, 0.412605), 2, 1.0),
+            ("SER", 12, 3, (1.0, 0.36435), 1, 1.0),
+            ("SER", 14, 2, (1.0, 0.378815), 0, 1.0),
+            ("ASP", 17, 5, (0.99974, 0.99974), 4, 0.00026),
+            ("THR", 20, 2, (1.0, 0.39143), 1, 1.0),
+            ("THR", 22, 3, (1.0, 0.3657), 1, 1.0),
+            ("CYS", 23, 2, (0.9935050000000001, 0.36052), 0, 0.993505),
+            ("GLU", 214, 5, (0.99813, 0.99813), 4, 0.00187),
+            ("CTR", 5215, 5, (0.999775, 0.999775), 4, 0.000225),
+            ("CYS", 215, 2, (0.99854, 0.37496), 1, 0.99854),
+            ("NTR", 5332, 4, (0.854645, 0.854645), 3, 0.854645),
+            ("HIS", 332, 2, (0.875395, 0.70628), 1, 0.124605),
+            ("THR", 333, 2, (1.0, 0.466405), 1, 1.0),
+            ("CYS", 336, 3, (0.98512, 0.336815), 2, 0.98512),
+            ("GLU", 340, 5, (0.99765, 0.99765), 4, 0.00235),
+            ("CYS", 525, 1, (0.9643649999999999, 0.33379), 0, 0.964365),
+            ("CTR", 5527, 5, (0.99998, 0.99998), 4, 2e-05),
+            ("LYS", 527, 4, (0.999805, 0.999805), 3, 0.999805),
         ]
         params = {
             "structure": str(FIXTURES / "proteins/Ab269/Ab269-RBD.pdb"),
@@ -869,7 +841,7 @@ class TestAPI(object):
         check_single_ph(pKa, results, pH=4.2)
 
         results = [
-            ("ASP", 4, 1, (0.56113, 0.337105), 0, 0.56113),
+            ("ASP", 4, 1, (0.5596, 0.33636), 4, 0.5596),
         ]
         params["structure"] = str(FIXTURES / "penta/ASP/asp2.gro")
         pKa = Titration(params, sites=sites)
@@ -895,7 +867,7 @@ class TestAPI(object):
         check_single_ph(pKa, results, pH=4.0)
 
         results = [
-            ("CTR", 5006, 5, (0.572545, 0.572545), 4, 0.427455),
+            ("CTR", 5006, 5, (0.57106, 0.57106), 4, 0.42894),
         ]
         params["structure"] = str(FIXTURES / "penta/CTR/ctr2.gro")
         pKa = Titration(params, sites=sites)
@@ -903,7 +875,7 @@ class TestAPI(object):
 
     def test_api_penta_cys(self):
         results = [
-            ("CYS", 4, 3, (0.9261, 0.47957), 1, 0.9261),
+            ("CYS", 4, 3, (0.925685, 0.479055), 2, 0.925685),
         ]
         params = {
             "structure": str(FIXTURES / "penta/CYS/protein_000.gro"),
@@ -921,7 +893,7 @@ class TestAPI(object):
         check_single_ph(pKa, results, pH=8.2)
 
         results = [
-            ("CYS", 4, 2, (0.61002, 0.288565), 0, 0.61002),
+            ("CYS", 4, 2, (0.61114, 0.28937), 3, 0.61114),
         ]
         params["structure"] = str(FIXTURES / "penta/CYS/protein_001.gro")
         pKa = Titration(params, sites=sites)
@@ -929,7 +901,7 @@ class TestAPI(object):
 
     def test_api_penta_glu(self):
         results = [
-            ("GLU", 4, 5, (0.732755, 0.732755), 4, 0.267245),
+            ("GLU", 4, 5, (0.73256, 0.73256), 1, 0.26744),
         ]
         params = {
             "structure": str(FIXTURES / "penta/GLU/protein_000.gro"),
@@ -947,7 +919,7 @@ class TestAPI(object):
         check_single_ph(pKa, results, pH=4.5)
 
         results = [
-            ("GLU", 4, 5, (0.55146, 0.55146), 0, 0.44854),
+            ("GLU", 4, 5, (0.55045, 0.55045), 4, 0.44955),
         ]
         params["structure"] = str(FIXTURES / "penta/GLU/protein_003.gro")
         pKa = Titration(params, sites=sites)
@@ -955,7 +927,7 @@ class TestAPI(object):
 
     def test_api_penta_his(self):
         results = [
-            ("HIS", 4, 3, (0.861285, 0.861285), 2, 0.861285),
+            ("HIS", 4, 3, (0.859865, 0.859865), 0, 0.859865),
         ]
         params = {
             "structure": str(FIXTURES / "penta/HIS/protein_000.gro"),
@@ -981,7 +953,7 @@ class TestAPI(object):
 
     def test_api_penta_lys(self):
         results = [
-            ("LYS", 4, 2, (0.6518, 0.219305), 2, 0.3482),
+            ("LYS", 4, 2, (0.651625, 0.219385), 3, 0.348375),
         ]
         params = {
             "structure": str(FIXTURES / "penta/LYS/protein_000.gro"),
@@ -999,7 +971,7 @@ class TestAPI(object):
         check_single_ph(pKa, results, pH=10.7)
 
         results = [
-            ("LYS", 4, 2, (0.89732, 0.71311), 1, 0.10268),
+            ("LYS", 4, 2, (0.898065, 0.71377), 3, 0.101935),
         ]
         params["structure"] = str(FIXTURES / "penta/LYS/protein_006.gro")
         pKa = Titration(params, sites=sites)
@@ -1007,7 +979,7 @@ class TestAPI(object):
 
     def test_api_penta_ntr(self):
         results = [
-            ("NTR", 5001, 4, (0.60819, 0.60819), 3, 0.60819),
+            ("NTR", 5001, 4, (0.60818, 0.60818), 0, 0.60818),
         ]
         params = {
             "structure": str(FIXTURES / "penta/NTR/protein_000.gro"),
@@ -1025,7 +997,7 @@ class TestAPI(object):
         check_single_ph(pKa, results, pH=7.7)
 
         results = [
-            ("NTR", 5001, 2, (0.73494, 0.445705), 3, 0.26506),
+            ("NTR", 5001, 2, (0.73593, 0.44702), 1, 0.26407),
         ]
         params["structure"] = str(FIXTURES / "penta/NTR/protein_007.gro")
         pKa = Titration(params, sites=sites)
@@ -1033,7 +1005,7 @@ class TestAPI(object):
 
     def test_api_penta_tyr(self):
         results = [
-            ("TYR", 4, 3, (0.52735, 0.52735), 2, 0.47265),
+            ("TYR", 4, 3, (0.52272, 0.52272), 0, 0.47728),
         ]
         params = {
             "structure": str(FIXTURES / "penta/TYR/protein_001.gro"),
@@ -1051,7 +1023,7 @@ class TestAPI(object):
         check_single_ph(pKa, results, pH=9.5)
 
         results = [
-            ("TYR", 4, 2, (0.76505, 0.391005), 2, 0.76505),
+            ("TYR", 4, 2, (0.7652749999999999, 0.390635), 0, 0.765275),
         ]
         params["structure"] = str(FIXTURES / "penta/TYR/protein_005.gro")
         pKa = Titration(params, sites=sites)

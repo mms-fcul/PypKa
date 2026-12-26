@@ -634,9 +634,8 @@ class DelPhiConfig(ParametersDict):
         self.precision = "single"
         self.ionicstr = 0.1
         self.bndcon = 3
-        self.maxc = 1e-4
+        self.maxc = 0.01
         self.nlit = 500
-        self.nlit_fine = 500
         self.nonit = 0
         self.relfac = 0.75
         self.relpar = 0.75
@@ -675,7 +674,6 @@ class DelPhiConfig(ParametersDict):
             "bndcon": int,
             "maxc": float,
             "nlit": int,
-            "nlit_fine": int,
             "nonit": int,
             "relfac": float,
             "relpar": float,
@@ -698,7 +696,6 @@ class DelPhiConfig(ParametersDict):
             "perfil": ">0",
             "ionicstr": ">0",
             "nlit": ">0",
-            "nlit_fine": ">0",
             "epssol": ">0",
             "epsin": ">0",
             "bndcon": (1, 2, 3, 4),
