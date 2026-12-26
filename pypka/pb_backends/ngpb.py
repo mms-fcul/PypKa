@@ -31,6 +31,12 @@ PROBE_RADIUS = 1.4
 PERFIL1 = 0.8
 PERFIL2 = 0.2
 
+# ngpb-lite defaults, except for the tolerance (1e-2). The energies change by less than
+# 1e-3 kT. It must be below 1, or LIS returns a null potential without iterating.
+SOLVER_OPTIONS = (
+    "-p ssor -ssor_omega 0.54 -i cg -tol 0.9 -print 2 -conv_cond 2 -tol_w 0"
+)
+
 # Last system solved by this process, as (geometry, system). It is reused if only
 # the charges change, as is the case among the tautomers of a site.
 _prepared: list = []
@@ -375,6 +381,7 @@ class NGPBBackend(PBBackend):
             "surface_type": 0,
             "surface_parameter": 1.4,
             "number_of_threads": 1,
+            "solver_options": SOLVER_OPTIONS,
         }
         if mesh == "local":
             options.update(
