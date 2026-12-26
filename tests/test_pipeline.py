@@ -136,22 +136,9 @@ def test_residue_split_by_the_periodic_boundary(coulomb, tripeptide, shift):
     assert pkints(moved) == pytest.approx(pkints(tripeptide(**options)), abs=2e-3)
 
 
-@pytest.mark.parametrize(
-    "box",
-    [
-        None,
-        pytest.param(
-            BOX,
-            marks=pytest.mark.xfail(
-                strict=True, reason="the box is placed around the original center"
-            ),
-        ),
-    ],
-    ids=["isolated", "periodic"],
-)
-def test_truncated_grid_drops_atoms_outside_the_box(coulomb, tripeptide, box):
+def test_truncated_grid_drops_atoms_outside_the_box(coulomb, tripeptide):
     # 11 points at 1 point/A, plus 5 % and rounded down, leaves 5 A each side.
-    tripeptide(run="PB", truncated_grid=True, gsize=11, scaleP=1, box=box)
+    tripeptide(run="PB", truncated_grid=True, gsize=11, scaleP=1)
     whole = [atoms for atoms in coulomb if atoms.kind == "whole"]
     assert whole
     for atoms in whole:
@@ -160,6 +147,23 @@ def test_truncated_grid_drops_atoms_outside_the_box(coulomb, tripeptide, box):
         assert np.all(atoms.radii[offsets > 5] == 0)
         assert np.all(atoms.charges[offsets > 5] == 0)
         assert np.count_nonzero(atoms.radii[offsets < 5]) > 5
+
+
+def test_truncated_periodic_grid_only_drops_distant_atoms(coulomb, tripeptide):
+    # The grid spans the 40 A box, so 5 % more leaves 23 A each side.
+    options = dict(run="PB", gsize=11, box=BOX, slice=0.4)
+    tripeptide(**options)
+    everything = [atoms for atoms in coulomb if atoms.kind == "whole"]
+    del coulomb[:]
+    tripeptide(truncated_grid=True, **options)
+    truncated = [atoms for atoms in coulomb if atoms.kind == "whole"]
+    assert len(truncated) == len(everything)
+    for full, atoms in zip(everything, truncated):
+        inside = np.abs(full.positions - full.acent).max(axis=1) < 23
+        assert not np.all(inside)
+        np.testing.assert_array_equal(atoms.positions, full.positions[inside])
+        np.testing.assert_array_equal(atoms.radii, full.radii[inside])
+        np.testing.assert_array_equal(atoms.charges, full.charges[inside])
 
 
 def test_membrane_keeps_every_atom_and_stays_neutral(coulomb, tripeptide):

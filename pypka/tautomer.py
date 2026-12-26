@@ -289,10 +289,8 @@ class Tautomer(object):
                 new_atoms += pbc_atoms
 
         if self.molecule.config.delphi_params["truncated_grid"]:
-            if self.molecule.config.delphi_params["pbc_dim"] == 2:
-                site_center = self.site.getCenterOriginal()
-            else:
-                site_center = self.site.getCenter()
+            # The atoms were already moved to the periodic box centered on the site.
+            site_center = self.site.getCenter()
 
             new_box_edge = int(
                 self.molecule.config.delphi_params["gsize"]
@@ -303,21 +301,19 @@ class Tautomer(object):
             box_lower_limit = [i - new_box_edge for i in site_center]
             box_upper_limit = [i + new_box_edge for i in site_center]
 
-            site_atom_position = -1
-            for atom_position in range(delphimol.natoms):
-                x, y, z = self.read_atom_positions(p_atpos, atom_position)
+            def is_inside(position):
+                return all(
+                    lower < value < upper
+                    for lower, value, upper in zip(
+                        box_lower_limit, position, box_upper_limit
+                    )
+                )
 
-                if not (
-                    x > box_lower_limit[0]
-                    and x < box_upper_limit[0]
-                    and y > box_lower_limit[1]
-                    and y < box_upper_limit[1]
-                    and z > box_lower_limit[2]
-                    and z < box_upper_limit[2]
-                ):
-                    site_atom_position += 1
+            for atom_position in range(delphimol.natoms):
+                if not is_inside(self.read_atom_positions(p_atpos, atom_position)):
                     p_rad3[atom_position] = 0.0
                     p_chrgv4[atom_position] = 0.0
+            new_atoms = [atom for atom in new_atoms if is_inside(atom[:3])]
 
         natoms = delphimol.changeStructureSize(
             p_atpos,
