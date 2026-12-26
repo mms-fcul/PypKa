@@ -1,5 +1,6 @@
 import os
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from copy import copy
 from datetime import datetime, timedelta
@@ -28,6 +29,20 @@ def _initialize_worker(job):
 
 def _execute(argument):
     return _worker.get()(argument)
+
+
+@contextmanager
+def _single_threaded_workers():
+    """Keeps numpy from starting one thread per CPU in every new process."""
+    name = "OPENBLAS_NUM_THREADS"
+    if name in os.environ:
+        yield
+        return
+    os.environ[name] = "1"
+    try:
+        yield
+    finally:
+        os.environ.pop(name, None)
 
 
 def _progress(label, completed, total, start):
@@ -69,7 +84,7 @@ def run_jobs(config, job, arguments, label=None, *, processes=False):
         job = _execute
     else:
         executor = ThreadPoolExecutor(max_workers=workers)
-    with executor as pool:
+    with _single_threaded_workers() if processes else nullcontext(), executor as pool:
         if not label:
             return list(pool.map(job, arguments))
         pending = {pool.submit(job, arg): i for i, arg in enumerate(arguments)}
@@ -95,7 +110,8 @@ class _PBJob:
         self.pdb_content = pdb_content
         self.solver = solver
 
-    def __call__(self, indexes):
+    def __call__(self, argument):
+        calculation, indexes = argument
         tautomers = [copy(self.tautomers[i]) for i in indexes]
         config = tautomers[0].molecule.config
         if self.solver is None:
@@ -105,17 +121,14 @@ class _PBJob:
             pdb_file = "delphi_in_stmod.pdb"
             Path(pdb_file).write_bytes(self.pdb_content)
             self.solver = create_solver(config, pdb_file)
-        # ngpb-lite only keeps the last structure, so each kind is run in a row.
         try:
-            whole = [t.CalcPotentialTitratingMolecule(self.solver) for t in tautomers]
-            model = [t.CalcPotentialTautomer(self.solver) for t in tautomers]
+            return [getattr(t, calculation)(self.solver) for t in tautomers]
         finally:
             get_backend(config).close()
-        return [(*s, *m) for s, m in zip(model, whole)]
 
 
 def run_pb(config, tautomers, pdb_content, solver):
-    serial = min(config.pypka_params.ncpus, len(tautomers)) == 1
+    serial = config.pypka_params.ncpus == 1
     job = _PBJob(tautomers, pdb_content, solver if serial else None)
     size = 1
     if config.delphi_params["pb_solver"] == "ngpb_lite":
@@ -126,8 +139,17 @@ def run_pb(config, tautomers, pdb_content, solver):
     for _, group in groupby(range(len(tautomers)), lambda i: id(tautomers[i].site)):
         site = list(group)
         batches += [site[i:i + size] for i in range(0, len(site), size)]
-    results = run_jobs(config, job, batches, "PB Runs:", processes=True)
-    return [result for batch in results for result in batch]
+    # The longest jobs go first, so that all the CPUs finish at about the same time.
+    batches.sort(key=len, reverse=True)
+    model, whole = "CalcPotentialTautomer", "CalcPotentialTitratingMolecule"
+    jobs = [(calculation, batch) for calculation in (whole, model) for batch in batches]
+    energies = {}
+    for (calculation, batch), results in zip(
+        jobs, run_jobs(config, job, jobs, "PB Runs:", processes=True)
+    ):
+        for i, result in zip(batch, results):
+            energies[calculation, i] = result
+    return [(*energies[model, i], *energies[whole, i]) for i in range(len(tautomers))]
 
 
 def _interaction_block(site, states, references, charges):

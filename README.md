@@ -53,11 +53,11 @@ changes to those references separately from changes to the calculation.
 
 ## Running calculations
 
-Each `Titration` owns its parameters and results. Parallel DelPhi runs use
-`spawn` by default. In Python scripts, put the calculation under
+Each `Titration` owns its parameters and results. Parallel solver runs use
+`forkserver` by default, or `spawn` where it is not available. In Python scripts, put the calculation under
 `if __name__ == "__main__":` as in the [API example](examples/API/run.py).
 Use `ncpus=1` for serial execution, or pass `mp_context` to `Titration`
-to use another multiprocessing context for DelPhi.
+to use another multiprocessing context for the solver.
 
 PypKa uses delphi4py as Poisson-Boltzmann solver. Optionally,
 [NextGenPB Lite](https://github.com/concept-lab/NextGenPB/tree/nextgenpb-lite)

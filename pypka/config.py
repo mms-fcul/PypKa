@@ -4,7 +4,7 @@ import re
 from copy import deepcopy
 from decimal import Decimal
 from math import ceil, isfinite
-from multiprocessing import get_context
+from multiprocessing import get_all_start_methods, get_context
 from pprint import pformat
 
 from psutil import cpu_count
@@ -88,11 +88,23 @@ def validate_fixed_sites(fixed_sites, sites):  # noqa: C901
     return normalized
 
 
+def default_mp_context():
+    """Workers are forked from a clean process that has already imported PypKa.
+
+    Where that is not supported, each of them starts from scratch.
+    """
+    if "forkserver" not in get_all_start_methods():
+        return get_context("spawn")
+    context = get_context("forkserver")
+    context.set_forkserver_preload(["pypka.main"])
+    return context
+
+
 class Config:
     """Calculation-owned settings and serializable state shared by its models."""
 
     def __init__(self, parameters, sites, debug=False, mp_context=None):
-        self.mp_context = get_context("spawn") if mp_context is None else mp_context
+        self.mp_context = default_mp_context() if mp_context is None else mp_context
         self.pypka_params = PypKaConfig(sites)
         self.pypka_params["debug"] = debug
         self.delphi_params = DelPhiConfig()
@@ -665,9 +677,10 @@ class DelPhiConfig(ParametersDict):
 
         # Poisson-Boltzmann solver: "delphi4py" or "ngpb_lite"
         self.pb_solver = "delphi4py"
-        # ngpb_lite only. "local": fine octree only around the titrating site
+        # ngpb_lite only. "graded": finest around the charged atoms of the site
+        # "local": fine octree only in a box around the titrating site
         # "octree": uniform fine octree covering the whole solute
-        self.ngpb_mesh = "local"
+        self.ngpb_mesh = "graded"
 
         self.input_type = {
             "perfil": float,

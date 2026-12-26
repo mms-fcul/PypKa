@@ -132,7 +132,7 @@ tbb-devel = "*"
 scikit-build-core = ">=0.10"
 
 [tool.pixi.feature.ngpb.pypi-dependencies]
-nextgenpb-lite = { git = "https://github.com/concept-lab/NextGenPB", rev = "cb8648a92f7f94fed2213f8b3835ecbba4121ee9" }
+nextgenpb-lite = { git = "https://github.com/concept-lab/NextGenPB", rev = "fb7fd75eac9aae1cca45390e40a0872f2026c735" }
 
 [tool.pixi.feature.ngpb.pypi-options]
 no-build-isolation = ["nextgenpb-lite"]

@@ -7,7 +7,7 @@ LOG10 = 2.302585092994046
 
 # Poisson-Boltzmann solvers
 PB_SOLVERS = ("delphi4py", "ngpb_lite")
-NGPB_MESHES = ("local", "octree")
+NGPB_MESHES = ("graded", "local", "octree")
 
 # Lipids
 LIPIDS = {"cholesterol": "CHO", "POPC": "POP"}  # to edit
