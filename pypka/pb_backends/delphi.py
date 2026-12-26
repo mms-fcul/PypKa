@@ -1,10 +1,12 @@
 import logging
+from contextlib import contextmanager
 from math import ceil
 
 import numpy as np
 
 from pypka.log import checkDelPhiErrors
 from pypka.pb_backends.base import PBBackend
+from pypka.pb_backends.exit_guard import set_running
 
 logger = logging.getLogger(__name__)
 
@@ -12,6 +14,16 @@ logger = logging.getLogger(__name__)
 MAX_OUTER_SCALE = 0.5
 # DelPhi crashes on large molecules when the grid is much coarser than this
 MIN_OUTER_SCALE = 0.1
+
+
+@contextmanager
+def fail_on_exit():
+    """DelPhi can end the process with status 0. Turn that into a failure."""
+    set_running(True)
+    try:
+        yield
+    finally:
+        set_running(False)
 
 
 class DelPhiBackend(PBBackend):
@@ -23,28 +35,29 @@ class DelPhiBackend(PBBackend):
         from delphi4py import DelPhi4py
 
         params = self.config.delphi_params
-        molecule = DelPhi4py(
-            in_crg,
-            in_siz,
-            in_pdb,
-            igrid=params.gsize,
-            scale=params.scaleM,
-            precision=params.precision,
-            epsin=params.epsin,
-            epsout=params.epssol,
-            conc=params.ionicstr,
-            ibctyp=params.bndcon,
-            res2=params.maxc,
-            nlit=params.nlit,
-            nonit=params.nonit,
-            relfac=0.0,
-            relpar=0.0,
-            pbx=params.pbx,
-            pby=params.pby,
-            isurftype=params.nanoshaper,
-            debug=self.config.debug,
-            outputfile=logfile,
-        )
+        with fail_on_exit():
+            molecule = DelPhi4py(
+                in_crg,
+                in_siz,
+                in_pdb,
+                igrid=params.gsize,
+                scale=params.scaleM,
+                precision=params.precision,
+                epsin=params.epsin,
+                epsout=params.epssol,
+                conc=params.ionicstr,
+                ibctyp=params.bndcon,
+                res2=params.maxc,
+                nlit=params.nlit,
+                nonit=params.nonit,
+                relfac=0.0,
+                relpar=0.0,
+                pbx=params.pbx,
+                pby=params.pby,
+                isurftype=params.nanoshaper,
+                debug=self.config.debug,
+                outputfile=logfile,
+            )
         checkDelPhiErrors(logfile, "readFiles", self.config.debug)
         return molecule
 
@@ -82,20 +95,21 @@ class DelPhiBackend(PBBackend):
         params.focusing_scales = scales
 
     def regular_run(self, molecule, acent, filename, logfile, ibctyp=None):
-        molecule.runDelPhi(
-            scale=self.config.delphi_params["scaleM"],
-            nonit=0,
-            nlit=self.config.delphi_params["nlit_fine"],
-            relpar=0,
-            relfac=0,
-            acent=acent,
-            pbx=False,
-            pby=False,
-            ibctyp=ibctyp,
-            debug=self.config.debug,
-            filename=filename,
-            outputfile=logfile,
-        )
+        with fail_on_exit():
+            molecule.runDelPhi(
+                scale=self.config.delphi_params["scaleM"],
+                nonit=0,
+                nlit=self.config.delphi_params["nlit_fine"],
+                relpar=0,
+                relfac=0,
+                acent=acent,
+                pbx=False,
+                pby=False,
+                ibctyp=ibctyp,
+                debug=self.config.debug,
+                filename=filename,
+                outputfile=logfile,
+            )
 
     def solve_model_compound(self, molecule, acent, filename, logfile):
         params = self.config.delphi_params
@@ -134,7 +148,8 @@ class DelPhiBackend(PBBackend):
                         "filename": filename,
                     }
                 )
-            molecule.runFocusing(4, acent, len(stages) - 1, params=stages)
+            with fail_on_exit():
+                molecule.runFocusing(4, acent, len(stages) - 1, params=stages)
 
             # the first grid has to enclose the molecule, the focused ones
             # are meant to cut it

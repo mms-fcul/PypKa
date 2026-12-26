@@ -1,4 +1,5 @@
 import math
+from multiprocessing import get_context
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -32,7 +33,7 @@ def solve_ion(tmp_path, monkeypatch):
         )
     )
 
-    def solve(method, **params):
+    def solve(method, center=(0, 0, 0), **params):
         config = DelPhiConfig()
         settings = dict(epsin=2, gsize=65, scaleM=2, scaleP=1, maxc=1e-5)
         for name, value in dict(settings, **params).items():
@@ -40,7 +41,7 @@ def solve_ion(tmp_path, monkeypatch):
         backend = DelPhiBackend(SimpleNamespace(delphi_params=config, debug=False))
         molecule = backend.create_molecule("ion.crg", "ion.siz", "ion.pdb", "LOG_read")
         energy, potential = getattr(backend, method)(
-            molecule, [0, 0, 0], "ion.prm", "LOG_run"
+            molecule, list(center), "ion.prm", "LOG_run"
         )
         return energy, list(potential)[1:3]
 
@@ -80,6 +81,17 @@ def test_delphi_matches_analytic_ion(
     )
     born = -COULOMB / 2 / RADIUS * (1 / 2 - 1 / 80)
     assert energy == pytest.approx(born, rel=0.02)
+
+
+@pytest.mark.parametrize("center, status", [(0, 0), (100, 1)])
+def test_process_fails_when_delphi_stops_it(solve_ion, center, status):
+    # DelPhi stops the process, with status 0, when no atom is inside the grid.
+    process = get_context("fork").Process(
+        target=solve_ion, args=("solve_model_compound", [center] * 3)
+    )
+    process.start()
+    process.join()
+    assert process.exitcode == status
 
 
 @pytest.fixture
