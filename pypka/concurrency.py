@@ -12,11 +12,10 @@ from time import monotonic
 from typing import Callable
 
 import numpy as np
-from delphi4py import DelPhi4py
 
 from pypka.constants import KBOLTZ
-from pypka.log import checkDelPhiErrors
 from pypka.mc.mc import interaction_rows, prepare_mc, sample_chunks
+from pypka.pb_backends import get_backend
 
 # Each DelPhi process installs its own solver job.
 _worker: ContextVar[Callable[[int], object]] = ContextVar("worker")
@@ -81,32 +80,12 @@ def run_jobs(config, job, arguments, label=None, *, processes=False):
 
 
 def create_solver(config, pdb_file):
-    params = config.delphi_params
-    logfile = "LOG_readFiles"
-    solver = DelPhi4py(
+    return get_backend(config).create_molecule(
         config.pypka_params.f_crg,
         config.pypka_params.f_siz,
         pdb_file,
-        igrid=params.gsize,
-        scale=params.scaleM,
-        precision=params.precision,
-        epsin=params.epsin,
-        epsout=params.epssol,
-        conc=params.ionicstr,
-        ibctyp=params.bndcon,
-        res2=params.maxc,
-        nlit=params.nlit,
-        nonit=params.nonit,
-        relfac=0.0,
-        relpar=0.0,
-        pbx=params.pbx,
-        pby=params.pby,
-        isurftype=params.nanoshaper,
-        debug=config.debug,
-        outputfile=logfile,
+        "LOG_readFiles",
     )
-    checkDelPhiErrors(logfile, "readFiles", config.debug)
-    return solver
 
 
 class _PBJob:

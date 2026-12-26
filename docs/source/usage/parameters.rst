@@ -146,6 +146,48 @@ Poisson-Boltzmann Parameters
 
    Precision of the compiled DelPhi version being used.
 
+.. object:: pb_solver='delphi4py' (str)
+
+   :allowed values: ('delphi4py', 'ngpb_lite')
+
+   Poisson-Boltzmann solver.
+
+   1. delphi4py: finite differences solver (DelPhi) with focusing.
+   2. ngpb_lite: finite elements solver on an adaptive octree mesh
+      (`NextGenPB Lite <https://github.com/concept-lab/NextGenPB/tree/nextgenpb-lite>`_),
+      which does not use focusing. See :ref:`ngpb-lite`.
+
+.. object:: ngpb_mesh='local' (str)
+
+   :allowed values: ('local', 'octree')
+
+   Only used when :py:data:`pb_solver` is ngpb_lite.
+
+   1. local: only a box of :py:data:`gsize` - 1 grid spacings around the titrating
+      site is meshed with a spacing of 1/:py:data:`scaleM`.
+   2. octree: the whole molecule is meshed with that spacing. It is considerably
+      slower for large proteins and gives similar pKas.
+
+.. _ngpb-lite:
+
+Using ngpb-lite
+~~~~~~~~~~~~~~~
+
+ngpb-lite must be installed separately, see :doc:`/getting_started/installation`.
+The following parameters have a different meaning or are ignored when
+:py:data:`pb_solver` is ngpb_lite:
+
+* :py:data:`scaleM` sets the finest mesh spacing, and :py:data:`gsize` the size
+  of the refined box when :py:data:`ngpb_mesh` is local. The refined box cannot be
+  arbitrarily small compared to the molecule (lysozyme with a spacing of 0.24 A
+  needs :py:data:`gsize` >= 65), otherwise PypKa stops with an error.
+* :py:data:`scaleP`, :py:data:`bndcon`, :py:data:`convergence`, :py:data:`nlit`,
+  :py:data:`relfac`, :py:data:`relpar`, :py:data:`pbx`, :py:data:`pby`,
+  :py:data:`precision` and :py:data:`nanoshaper` are ignored.
+  The molecular surface is always computed by NanoShaper (SES, probe radius 1.4 A).
+* Only the linearized Poisson-Boltzmann equation is solved
+  (:py:data:`nonit` must be 0) and :py:data:`pbc_dimensions` must be 0.
+
 
 ============================
 Monte Carlo Parameters

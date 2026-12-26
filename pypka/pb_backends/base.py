@@ -1,0 +1,41 @@
+class PBBackend:
+    """Poisson-Boltzmann solver used to compute the PypKa energies.
+
+    A backend provides the molecule data structure PypKa stores the atoms in
+    and runs the two calculations needed for every tautomer. It is bound to
+    the Config of the calculation it serves.
+
+    The molecule object exposes the number of atoms ``natoms``, the arrays
+    ``p_atpos`` (x, y, z), ``p_rad3``, ``p_chrgv4``, ``atinf`` and ``p_iatmed``,
+    the ``get_*`` accessors of these arrays and ``changeStructureSize``.
+    """
+
+    name: str
+
+    def __init__(self, config):
+        self.config = config
+
+    def create_molecule(self, in_crg, in_siz, in_pdb, logfile):
+        """Reads the atoms of in_pdb and assigns their charges and radii."""
+        raise NotImplementedError
+
+    def solve_titrating_molecule(self, molecule, acent, filename, logfile):
+        """Solves the whole molecule where only the titrating site is charged.
+
+        Args:
+            molecule: molecule with the charges of a single site tautomer
+            acent (list): center of the site
+            filename (str): name used for the solver parameter file
+            logfile (str): name used for the solver log file
+
+        Returns:
+            tuple: solvation energy (kT) and the potential (kT/e) at all atoms
+        """
+        raise NotImplementedError
+
+    def solve_model_compound(self, molecule, acent, filename, logfile):
+        """Solves the isolated site tautomer.
+
+        Takes and returns the same as solve_titrating_molecule
+        """
+        raise NotImplementedError

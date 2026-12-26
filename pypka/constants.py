@@ -5,6 +5,10 @@
 KBOLTZ = 5.98435e-6  # e^2/(Angstrom*K)
 LOG10 = 2.302585092994046
 
+# Poisson-Boltzmann solvers
+PB_SOLVERS = ("delphi4py", "ngpb_lite")
+NGPB_MESHES = ("local", "octree")
+
 # Lipids
 LIPIDS = {"cholesterol": "CHO", "POPC": "POP"}  # to edit
 LIPID_RESIDUES = ["DMX", "POX", "PJ2", "PJ1", "PJ0", "CHL"]  # allowed residue names

@@ -1,3 +1,4 @@
+import importlib.util
 import re
 import shutil
 import subprocess
@@ -496,6 +497,96 @@ def test_workspace_cleanup_after_failure(tmp_path, monkeypatch):
         Titration(params)
     assert Path.cwd() == tmp_path
     assert not workspaces[0].exists()
+
+
+def test_ngpb_lite_rejects_periodic_boundaries():
+    from pypka.config import DelPhiConfig
+
+    params = DelPhiConfig()
+    params["pb_solver"] = "ngpb_lite"
+    params["pbc_dim"] = 2
+    with pytest.raises(ValueError, match="periodic"):
+        params.check_solver_support()
+
+
+def test_ngpb_lite_local_box_too_small_is_an_error():
+    from ctypes import c_double
+
+    from pypka.config import DelPhiConfig
+    from pypka.pb_backends.ngpb import NGPBBackend, NGPBMolecule
+
+    molecule = NGPBMolecule.__new__(NGPBMolecule)
+    molecule.float_type = c_double
+    molecule.natoms = 2
+    molecule.reset_data()
+    for i, x in enumerate((0.0, 100.0)):
+        molecule.p_atpos[i][0] = x
+        molecule.p_rad3[i] = 1.5
+
+    params = DelPhiConfig()
+    params["scaleM"] = 4.0
+    backend = NGPBBackend.__new__(NGPBBackend)
+    backend.config = SimpleNamespace(delphi_params=params)
+
+    # the outer box is 2^12 spacings wide and can be halved 5 times only,
+    # so the local box needs at least 2^7 spacings
+    params["gsize"] = 127
+    with pytest.raises(ValueError, match="gsize >= 129"):
+        backend.check_local_box(molecule)
+
+    params["gsize"] = 129
+    backend.check_local_box(molecule)
+
+
+def test_ngpb_lite_degenerate_mesh_is_an_error(tmp_path, monkeypatch):
+    from ctypes import c_double
+
+    from pypka.pb_backends.ngpb import NGPBBackend, NGPBMolecule
+
+    monkeypatch.chdir(tmp_path)
+    molecule = NGPBMolecule.__new__(NGPBMolecule)
+    molecule.float_type = c_double
+    molecule.natoms = 0
+    molecule.reset_data()
+
+    backend = NGPBBackend.__new__(NGPBBackend)
+    backend.config = SimpleNamespace(debug=False)
+    backend.get_options = lambda acent, pqr_name: None
+    backend.ngpb = SimpleNamespace(
+        run=lambda **kwargs: SimpleNamespace(
+            returncode=0, polarization_energy=0.0, num_quadrants=1
+        )
+    )
+
+    with pytest.raises(Exception, match="degenerate mesh"):
+        backend.solve(molecule, (0.0, 0.0, 0.0), "x.prm", "LOG_x")
+
+
+@pytest.mark.skipif(
+    importlib.util.find_spec("nextgenpb_lite") is None,
+    reason="nextgenpb_lite is not installed",
+)
+def test_ngpb_lite_ktp_gro_matches_delphi4py(tmp_path):
+    reference = FIXTURES / "ktp/ktp_gro"
+    settings = reference / "parameters.dat"
+    _, _, params = read_settings(settings)
+    shutil.copy(reference / params["structure"], tmp_path)
+    # The solvers are not expected to give identical results, only equivalent
+    # ones.
+    (tmp_path / settings.name).write_text(
+        re.sub(r"(?m)^ncpus\s*=.*$", f"ncpus = {ncpus}", settings.read_text())
+        + "\nmc_convergence = disabled\npb_solver = ngpb_lite\n"
+    )
+    subprocess.run(
+        [sys.executable, "-m", "pypka", settings.name], cwd=tmp_path, check=True
+    )
+
+    def read(path):
+        return {line.split()[1]: float(line.split()[2]) for line in path.open()}
+
+    assert read(tmp_path / "pKas.out") == pytest.approx(
+        read(reference / "pKas.out"), abs=0.15
+    )
 
 
 class TestAPI(object):
