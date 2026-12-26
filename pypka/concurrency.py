@@ -4,6 +4,7 @@ from contextvars import ContextVar
 from copy import copy
 from datetime import datetime, timedelta
 from functools import partial
+from itertools import groupby
 from operator import itemgetter
 from pathlib import Path
 from queue import SimpleQueue
@@ -94,24 +95,39 @@ class _PBJob:
         self.pdb_content = pdb_content
         self.solver = solver
 
-    def __call__(self, index):
-        tautomer = copy(self.tautomers[index])
+    def __call__(self, indexes):
+        tautomers = [copy(self.tautomers[i]) for i in indexes]
+        config = tautomers[0].molecule.config
         if self.solver is None:
             # DelPhi owns ctypes pointers. Rebuild it once per child, with
             # private filenames for identical residue numbers across chains.
             os.chdir(mkdtemp(prefix="pb-", dir=os.getcwd()))
             pdb_file = "delphi_in_stmod.pdb"
             Path(pdb_file).write_bytes(self.pdb_content)
-            self.solver = create_solver(tautomer.molecule.config, pdb_file)
-        energy_m, potential_m = tautomer.CalcPotentialTitratingMolecule(self.solver)
-        energy_s, potential_s = tautomer.CalcPotentialTautomer(self.solver)
-        return energy_s, potential_s, energy_m, potential_m
+            self.solver = create_solver(config, pdb_file)
+        # ngpb-lite only keeps the last structure, so each kind is run in a row.
+        try:
+            whole = [t.CalcPotentialTitratingMolecule(self.solver) for t in tautomers]
+            model = [t.CalcPotentialTautomer(self.solver) for t in tautomers]
+        finally:
+            get_backend(config).close()
+        return [(*s, *m) for s, m in zip(model, whole)]
 
 
 def run_pb(config, tautomers, pdb_content, solver):
     serial = min(config.pypka_params.ncpus, len(tautomers)) == 1
     job = _PBJob(tautomers, pdb_content, solver if serial else None)
-    return run_jobs(config, job, range(len(tautomers)), "PB Runs:", processes=True)
+    size = 1
+    if config.delphi_params["pb_solver"] == "ngpb_lite":
+        # Tautomers of a site share most of the work. Split the sites only if
+        # there are too few of them to keep all the CPUs busy.
+        size = -(-len(tautomers) // config.pypka_params.ncpus)
+    batches = []
+    for _, group in groupby(range(len(tautomers)), lambda i: id(tautomers[i].site)):
+        site = list(group)
+        batches += [site[i:i + size] for i in range(0, len(site), size)]
+    results = run_jobs(config, job, batches, "PB Runs:", processes=True)
+    return [result for batch in results for result in batch]
 
 
 def _interaction_block(site, states, references, charges):
