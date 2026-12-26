@@ -81,8 +81,36 @@ Poisson-Boltzmann Parameters
 
 .. object:: gsize=81 (int)
 
-   DelPhi number of grid points per side of the cubic lattice.
-    
+   DelPhi number of grid points per side of the cubic lattice. All focusing
+   stages and the model compounds use the same odd grid size, which adaptive
+   focusing never changes.
+
+.. object:: adaptive_focusing=True (boolean)
+
+   For non-periodic DelPhi focusing (``bndcon = 3``) without grid truncation,
+   PypKa makes sure that the outer grid covers the whole molecule, including
+   atomic radii, from every selected site centre. The side length in angstroms
+   is ``(gsize - 1) / scale``.
+
+   If the molecule exceeds :py:data:`grid_fill` of the grid at
+   :py:data:`scaleP`, PypKa prepends a coarser stage. Its scale is 0.5 grid
+   points per angstrom, or lower if the molecule needs a wider grid. The final
+   two stages keep the configured scales, with ``scaleM > scaleP``. A molecule
+   that would need less than 0.1 grid points per angstrom is an error, and
+   requires a larger :py:data:`gsize`.
+
+   For example, a site 100 angstroms from the farthest molecular edge along
+   an axis needs an outer scale of 0.36 at the defaults. The three boxes are
+   222, 80 and 20 angstroms wide, at scales 0.36, 1 and 4 respectively.
+
+   Set ``adaptive_focusing = False`` to keep a fixed two-stage calculation.
+   In that case make sure the coarse grid covers the molecule.
+
+.. object:: grid_fill=0.9 (float)
+
+   Maximum fraction of the outer grid's half-width occupied along any axis
+   from a site centre, in the interval (0, 1]. Only used for adaptive focusing.
+
 .. object:: epssol=80.0 (float)
 
    Solvent dielectric to be used in the PB calculations.
@@ -101,12 +129,12 @@ Poisson-Boltzmann Parameters
 
 .. object:: nlit=500 (int)
 
-   DelPhi maximum number of linear iterations in the coarse focusing stage.
+   DelPhi maximum number of linear iterations in the coarser focusing stages.
 
 .. object:: nlit_fine=500 (int)
 
-   DelPhi maximum number of linear iterations in the finest runs: the focused
-   stage, the model compounds and the single-stage runs. A run stops at this
+   DelPhi maximum number of linear iterations in the finest runs: the last
+   focusing stage, the model compounds and the single-stage runs. A run stops at this
    limit even if :py:data:`convergence` has not been reached, so raise it when
    the DelPhi logs end at exactly this iteration count.
    
@@ -136,7 +164,7 @@ Poisson-Boltzmann Parameters
 
    DelPhi periodic boundary conditions for the y edge of the grid
 
-.. object:: bndcon=4 (int)
+.. object:: bndcon=3 (int)
 
    :allowed values: (1, 2, 3, 4)
 

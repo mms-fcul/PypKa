@@ -26,6 +26,7 @@ from pypka.constants import (
 )
 from pypka.molecule import Molecule
 from pypka.manifest import snapshot_inputs
+from pypka.pb_backends import get_backend
 from pypka.site_id import SiteID
 from pypka.mc.energies import load_energies
 from pypka.mc.run_mc import MonteCarlo
@@ -383,6 +384,8 @@ class Titration:
         pdb_file = "delphi_in_stmod.pdb"
         self._solver = create_solver(self.config, pdb_file)
         self._solver_input = Path(pdb_file).read_bytes()
+        site_centers = [site.getCenter() for site in self.get_all_sites(get_list=True)]
+        get_backend(self.config).adapt_grid(self._solver, site_centers)
 
         if self.config.pypka_params["f_structure_out"]:
             self.delphi_input_content = self._solver_input.decode().splitlines(True)

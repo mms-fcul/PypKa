@@ -2,6 +2,7 @@ import os
 
 
 def checkDelPhiErrors(filename, mode, debug):  # noqa: C901
+    # mode "outer" accepts no warnings: the grid has to enclose the molecule
     exceptions = []
     if mode == "readFiles":
         exceptions = ["part of system outside the box!", "has a net charge of"]
@@ -29,6 +30,3 @@ def checkDelPhiErrors(filename, mode, debug):  # noqa: C901
     if not debug:
         if os.path.isfile(filename):
             os.remove(filename)
-        focusing_log = "{}_focusing".format(filename)
-        if os.path.isfile(focusing_log):
-            os.remove(focusing_log)
