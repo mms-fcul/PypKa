@@ -10,7 +10,8 @@ from pypka.clean.formats import new_pdb_line, read_pdb_line
 from pypka.constants import NUCLEIC_ACIDS, PROTEIN_RESIDUES
 
 _ROTORS = {"SER": "OG", "THR": "OG1", "CYS": "SG", "TYR": "OH"}
-_TERMINAL_ATOMS = {"O1", "O2", "OT1", "OT2", "H1", "H2", "H3"}
+_TERMINAL_ATOMS = {"O1", "O2", "OT1", "OT2", "OXT", "H1", "H2", "H3", "HN1", "HN2"}
+_METHYLENES = {"HA3", "HB3", "HG3", "HD3", "HE3", "HG13"}
 _ANGLE = radians(109.5)
 _CTR_NAMES = {"GROMOS": ("O", "HO"), "CHARMM": ("OT", "HT"), "AMBER": ("OC", "HC")}
 
@@ -66,13 +67,26 @@ def _positions(coords, site, terminal, family):
         yield from _rotations(coords, site)
 
 
+def _amber_name(atom, atoms):
+    """Name an atom as GROMACS does in its AMBER topologies, like the database."""
+    is_isoleucine = "HD13" in atoms and "CD2" not in atoms
+    if is_isoleucine and atom.startswith(("CD1", "HD1")):
+        return atom.replace("D1", "D", 1)
+    # Methylene hydrogens are numbered 1 and 2 instead of 2 and 3.
+    first = atom[:-1] + "1"
+    if atom in _METHYLENES and first not in atoms:
+        return first
+    return atom
+
+
 def _atom_name(atom, residue, terminal, family):
     if terminal == "CTR" and atom in ("O", "OXT"):
         return _CTR_NAMES[family][0] + ("1" if atom == "O" else "2")
     if terminal:
         return RENAME_ATOMS[terminal].get(atom, atom)
     if atom in _TERMINAL_ATOMS and residue in PROTEIN_RESIDUES:
-        return {"O1": "O", "H1": "HN" if family == "CHARMM" else "H"}.get(atom)
+        amide = "HN" if family == "CHARMM" else "H"
+        return {"O1": "O", "OT1": "O", "H1": amide}.get(atom)
     return atom
 
 
@@ -111,8 +125,12 @@ def add_tautomers(source, chains, family, destination):
     with open(source) as stream, open(destination, "w") as output:
         atoms = (read_pdb_line(line) for line in stream if line.startswith("ATOM "))
         for (chain, number), group in groupby(atoms, lambda atom: atom[3:5]):
+            group = list(group)
+            if family == "AMBER":
+                names = {atom[0] for atom in group}
+                group = [(_amber_name(atom[0], names), *atom[1:]) for atom in group]
             if chain in chains:
-                _write_residue(output, list(group), chains[chain], family)
+                _write_residue(output, group, chains[chain], family)
                 last = number
             else:
                 background.extend(group)
