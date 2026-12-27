@@ -45,6 +45,28 @@ def _workspace(config):
             os.chdir(original)
 
 
+def _load_replay(config):
+    molecules = load_energies(config)
+    params = config.pypka_params
+    if config.parallel_params.sequence is None and (
+        params.isoelectric_point or params.f_all_prot_out
+    ):
+        raise ValueError("Saved energies lack sequence metadata required for charge and pI")
+    return molecules
+
+
+def validate_inputs(parameters, sites, fixed_sites, debug=False):
+    """Run the preparation or replay reader without starting either solver."""
+    with _calculation_lock:
+        config = Config(parameters, sites, debug)
+        with _workspace(config):
+            params = config.pypka_params
+            if params.load_mc_energies or params.load_mc_energies_dict:
+                _load_replay(config)
+            else:
+                pipeline.prepare(config, params.sites, fixed_sites)
+
+
 class Titration:
     """
     Main PypKa class
@@ -101,9 +123,9 @@ class Titration:
                 print("Results")
                 print(self)
 
-    def _progress(self, message, end="\n"):
+    def _progress(self, message):
         if self.config.pypka_params.progress:
-            print(message, end=end)
+            print(message)
 
     def normal_run(self, sites, fixed_sites, run):
         self._progress("Start Preprocessing")
@@ -122,7 +144,7 @@ class Titration:
         self._progress("Calculating site-site interactions")
         self.calcSiteInteractionsParallel()
 
-        self._progress("Start MC", end="\r")
+        self._progress("Start MC")
         self.run_mc()
 
         if self.config.pypka_params["f_structure_out"]:
@@ -133,16 +155,9 @@ class Titration:
 
     def mc_only_run(self):
         self._manifest_inputs = snapshot_inputs(self.config)
-        params = self.config.pypka_params
-        self.molecules = load_energies(self.config)
+        self.molecules = _load_replay(self.config)
         self.sequence = self.config.parallel_params.sequence
         self._missing_charge_metadata = self.sequence is None
-        if self._missing_charge_metadata and (
-            params.isoelectric_point or params.f_all_prot_out
-        ):
-            raise ValueError(
-                "Saved energies lack sequence metadata required for charge and pI"
-            )
         self.run_mc()
 
     def preprocessing(self, sites, fixed_sites):
@@ -344,7 +359,7 @@ class Titration:
 
         results = run_pb(self.config, all_tautomers, self._solver_input, self._solver)
 
-        self._progress("\rPB Runs Ended{:>80}".format(""))
+        self._progress("PB Runs Ended")
 
         # Calculates the pKint of all tautomers
         self._progress("Calculating intrinsic pK values")
@@ -362,7 +377,7 @@ class Titration:
         self.mc_diagnostics = self.config.parallel_params.mc_diagnostics
         text_pks, self.tit_curve = (mc.text_pks, mc.total_tit_curve)
 
-        self._progress("\rMC Runs Ended{:>80}\n".format(""))
+        self._progress("MC Runs Ended")
 
         if self.config.pypka_params["isoelectric_point"]:
             self.getIsoelectricPoint()

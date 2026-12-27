@@ -20,6 +20,8 @@ def new_pqr_line(
 
 
 def read_pdb_line(line):
+    if len(line.rstrip("\r\n")) < 54:
+        raise ValueError(f"Incomplete PDB coordinates: {line.strip()!r}")
     atom = line[12:16].strip()
     if len(atom) == 4 and atom[:2] in ("1H", "2H") and atom[-1] in "12":
         atom = atom[1:] + atom[0]
@@ -85,6 +87,8 @@ def read_gro_line(line):
 
 def gro2pdb(source, destination):
     lines = Path(source).read_text().splitlines()
+    if len(lines) < 3 or len(lines[-1].split()) < 3:
+        raise ValueError(f"Incomplete GRO header or box in {source}")
     count = int(lines[1])
     if len(lines) != count + 3:
         raise ValueError(f"Expected {count} atoms in {source}")

@@ -1,4 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -7,6 +9,7 @@ import pytest
 
 from pypka import Titration
 from pypka.cli import read_settings
+from pypka.concurrency import _schedule_chains, run_jobs
 from pypka.config import MCConfig, PypKaConfig
 from pypka.mc.exact import exact_mc
 from pypka.mc.mc import prepare_mc, sample_chunks, sample_mc
@@ -14,6 +17,25 @@ from pypka.mc.run_mc import MonteCarlo
 from pypka.titsite import Titsite
 
 FIXTURES = Path(__file__).resolve().parent
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+@pytest.mark.parametrize("interactive, enabled", [(True, True), (True, False), (False, True)])
+def test_job_progress(workers, interactive, enabled, monkeypatch):
+    monkeypatch.setenv("TERM", "xterm")
+    stream = StringIO()
+    monkeypatch.setattr(stream, "isatty", lambda: interactive)
+    config = SimpleNamespace(pypka_params=SimpleNamespace(ncpus=workers, progress=enabled))
+    with redirect_stderr(stream):
+        assert run_jobs(config, abs, [-3, -2], "PB jobs") == [3, 2]
+        chains = [iter([None, None, 3]), iter([2])]
+        assert _schedule_chains(chains, workers, enabled) == [3, 2]
+    output = stream.getvalue()
+    if interactive and enabled:
+        assert "PB jobs" in output and "MC pH points" in output
+        assert "100%" in output and "150%" not in output
+    else:
+        assert not output
 
 
 def test_decimal_grid():

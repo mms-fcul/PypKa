@@ -1,15 +1,60 @@
+import csv
+import json
 import os
 import sys
 from pathlib import Path
 
 import pytest
 
-from pypka.cli import check_cli_args, read_settings
+from pypka.cli import CLI, check_cli_args, read_settings
 from pypka.config import Config, validate_fixed_sites
 
 
 def configure(**params):
     return Config({"structure": "model.pdb", "ncpus": 1, **params}, "all")
+
+
+def test_validate_structure_without_solver(tmp_path, monkeypatch, capsys):
+    source = Path(__file__).parent / "ktp/ktp_pdb_allsites/ktp.pdb"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["pypka", "validate", str(source)])
+    monkeypatch.setattr("pypka.main.create_solver", lambda *args: pytest.fail("started PB"))
+    CLI()
+    assert "validation passed" in capsys.readouterr().out
+    assert not list(tmp_path.iterdir())
+    monkeypatch.setattr(sys, "argv", ["pypka", "validate", "missing.pdb"])
+    with pytest.raises(SystemExit, match="pypka validate: .*missing.pdb"):
+        CLI()
+
+
+@pytest.mark.parametrize("filename, text", [("bad.pdb", "ATOM      1"), ("bad.gro", "")])
+def test_validate_truncated_coordinates(filename, text, tmp_path, monkeypatch):
+    source = tmp_path / filename
+    source.write_text(text)
+    monkeypatch.setattr(sys, "argv", ["pypka", "validate", str(source)])
+    with pytest.raises(SystemExit, match="pypka validate: Incomplete"):
+        CLI()
+
+
+def test_predict_replay_exports(tmp_path, monkeypatch):
+    energies = Path(__file__).parent / "proteins/2A25_decoupledmc/energies.json"
+    monkeypatch.chdir(tmp_path)
+    Path("params.dat").write_text(
+        f"structure = model.pdb\nsites = all\nload_mc_energies = {energies}\n"
+        "mcsteps = 100\npH = 4,10\n"
+    )
+    monkeypatch.setattr(sys, "argv", [
+        "pypka", "predict", "--settings", "params.dat", "--ph", "7", "--workers", "1",
+        "--quiet", "--json", "results.json", "--csv", "sites.csv", "--manifest", "run.json",
+    ])
+    CLI()
+    results = json.loads(Path("results.json").read_text())
+    rows = list(csv.DictReader(Path("sites.csv").read_text().splitlines()))
+    assert len(rows) == len(results["sites"]) > 0
+    assert {float(row["ph"]) for row in rows} == {7}
+    assert json.loads(Path("run.json").read_text())["settings"]["ncpus"] == 1
+    with pytest.raises(SystemExit, match="Refusing to overwrite"):
+        CLI()
 
 
 @pytest.mark.parametrize(
