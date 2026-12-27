@@ -98,11 +98,14 @@ def test_clean_pdb_with_other_force_fields(
 
 def test_only_the_titrating_site_is_charged(coulomb, tripeptide):
     calculation = tripeptide(run="PB")
-    whole = [atoms for atoms in coulomb if atoms.kind == "whole"]
-    model = [atoms for atoms in coulomb if atoms.kind == "model"]
+    whole = {atoms.name: atoms for atoms in coulomb if atoms.kind == "whole"}
+    model = {atoms.name: atoms for atoms in coulomb if atoms.kind == "model"}
     tautomers = list(calculation.iterAllSitesTautomers())
     assert len(whole) == len(model) == len(tautomers) == 4 + 3 + 5
-    for tautomer, molecule, compound in zip(tautomers, whole, model):
+    assert len(coulomb) == 2 * len(tautomers)
+    for tautomer in tautomers:
+        key = f"{tautomer.name}_{tautomer.site.res_number}.prm"
+        molecule, compound = whole[key], model[key]
         charges = tautomer.charge_set
         names = tautomer.site.atoms
         index = [

@@ -714,7 +714,7 @@ class DelPhiConfig(ParametersDict):
         self.reference_charges = None
 
         # Poisson-Boltzmann solver: "delphi4py" or "ngpb_lite"
-        self.pb_solver = "delphi4py"
+        self.pb_solver = "ngpb_lite"
         # ngpb_lite only. "graded": finest around the charged atoms of the site
         # "local": fine octree only in a box around the titrating site
         # "octree": uniform fine octree covering the whole solute
@@ -792,15 +792,16 @@ class DelPhiConfig(ParametersDict):
         if self["pb_solver"] != "ngpb_lite":
             return
 
+        hint = ' Install with pip install "pypka[delphi]" and set pb_solver = delphi4py.'
         if self["pbc_dim"] == 2:
             raise ValueError(
                 'pb_solver "ngpb_lite" does not support periodic boundary '
-                "conditions (pbc_dimensions = 2). Use pb_solver = delphi4py."
+                "conditions (pbc_dimensions = 2)." + hint
             )
         if self["nonit"] > 0:
             raise ValueError(
                 'pb_solver "ngpb_lite" only solves the linearized '
-                "Poisson-Boltzmann equation (nonit must be 0)."
+                "Poisson-Boltzmann equation (nonit must be 0)." + hint
             )
 
     @property

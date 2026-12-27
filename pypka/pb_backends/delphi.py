@@ -32,7 +32,15 @@ class DelPhiBackend(PBBackend):
     name = "delphi4py"
 
     def create_molecule(self, in_crg, in_siz, in_pdb, logfile):
-        from delphi4py import DelPhi4py
+        try:
+            from delphi4py import DelPhi4py
+        except ModuleNotFoundError as err:
+            if err.name != "delphi4py":
+                raise
+            raise ImportError(
+                'pb_solver = delphi4py requires the optional DelPhi backend. '
+                'Install it with pip install "pypka[delphi]".'
+            ) from err
 
         params = self.config.delphi_params
         with fail_on_exit():

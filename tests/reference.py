@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from pypka import Titration
-from pypka.pb_backends.delphi import DelPhiBackend
+from pypka.pb_backends.ngpb import NGPBBackend
 
 FIXTURES = Path(__file__).resolve().parent
 KTP_GRO = FIXTURES / "ktp/ktp_gro/ktp.gro"
@@ -41,8 +41,8 @@ def read_atoms(molecule):
     )
 
 
-class CoulombBackend(DelPhiBackend):
-    """Reads the atoms with DelPhi but solves them with a pairwise formula."""
+class CoulombBackend(NGPBBackend):
+    """Read atoms with the default backend and solve with a pairwise formula."""
 
     def __init__(self, config, solved):
         super().__init__(config)
@@ -91,6 +91,8 @@ def titrate_tripeptide(
         progress=False,
     )
     settings.update(params)
+    if settings["pbc_dimensions"] == 2:
+        settings.setdefault("pb_solver", "delphi4py")
     fixed = settings.pop("fixed_sites", None)
     debug = settings.pop("debug", False)
     return Titration(

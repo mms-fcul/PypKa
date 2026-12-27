@@ -181,16 +181,17 @@ Poisson-Boltzmann Parameters
 
    Precision of the compiled DelPhi version being used.
 
-.. object:: pb_solver='delphi4py' (str)
+.. object:: pb_solver='ngpb_lite' (str)
 
    :allowed values: ('delphi4py', 'ngpb_lite')
 
    Poisson-Boltzmann solver.
 
-   1. delphi4py: finite differences solver (DelPhi) with focusing.
-   2. ngpb_lite: finite elements solver on an adaptive octree mesh
+   1. ngpb_lite (default): finite elements solver on an adaptive octree mesh
       (`NextGenPB Lite <https://github.com/concept-lab/NextGenPB/tree/nextgenpb-lite>`_),
       which does not use focusing. See :ref:`ngpb-lite`.
+   2. delphi4py (optional): finite differences solver (DelPhi) with focusing.
+      Required for periodic boundaries or nonlinear PB. See :doc:`/getting_started/installation`.
 
 .. object:: ngpb_mesh='graded' (str)
 
@@ -213,7 +214,6 @@ Poisson-Boltzmann Parameters
 Using ngpb-lite
 ~~~~~~~~~~~~~~~
 
-ngpb-lite must be installed separately, see :doc:`/getting_started/installation`.
 The following parameters have a different meaning or are ignored when
 :py:data:`pb_solver` is ngpb_lite:
 

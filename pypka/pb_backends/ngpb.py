@@ -47,11 +47,12 @@ _prepared: list = []
 def _import_ngpb():
     try:
         import nextgenpb_lite
-    except ImportError as err:
+    except ModuleNotFoundError as err:
+        if err.name != "nextgenpb_lite":
+            raise
         raise ImportError(
-            'pb_solver "ngpb_lite" requires the nextgenpb_lite package. '
-            "Install it with 'pixi install -e ngpb' from the PypKa repository "
-            "or follow https://github.com/concept-lab/NextGenPB/tree/nextgenpb-lite"
+            'pb_solver "ngpb_lite" requires nextgenpb-lite. '
+            "Run 'pixi install' from the PypKa repository."
         ) from err
     return nextgenpb_lite
 

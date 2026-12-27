@@ -1,11 +1,11 @@
 import math
+import sys
 from multiprocessing import get_context
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from delphi4py import DelPhi4py
 
 from pypka.config import DelPhiConfig
 from pypka.pb_backends.delphi import DelPhiBackend
@@ -17,6 +17,7 @@ RADIUS = 2.0
 @pytest.fixture
 def solve_ion(tmp_path, monkeypatch):
     """Solve a unit ion with probes at 6 and 10 A, through the real backend."""
+    pytest.importorskip("delphi4py")
     monkeypatch.chdir(tmp_path)
     atoms = [("NA", "ION", 0), ("H", "PRB", 6), ("H", "PRB", 10)]
     (tmp_path / "ion.crg").write_text(
@@ -35,6 +36,7 @@ def solve_ion(tmp_path, monkeypatch):
 
     def solve(method, center=(0, 0, 0), **params):
         config = DelPhiConfig()
+        config["pb_solver"] = "delphi4py"
         settings = dict(epsin=2, gsize=65, scaleM=2, scaleP=1, maxc=1e-5)
         for name, value in dict(settings, **params).items():
             config[name] = value
@@ -91,7 +93,14 @@ def test_process_fails_when_delphi_stops_it(solve_ion, center, status):
 @pytest.fixture
 def delphi_backend():
     config = SimpleNamespace(delphi_params=DelPhiConfig(), debug=False)
+    config.delphi_params["pb_solver"] = "delphi4py"
     return DelPhiBackend(config)
+
+
+def test_missing_delphi_requests_extra(delphi_backend, monkeypatch):
+    monkeypatch.setitem(sys.modules, "delphi4py", None)
+    with pytest.raises(ImportError, match=r"pip install .*pypka\[delphi\]"):
+        delphi_backend.create_molecule("crg", "siz", "input.pdb", "LOG_read")
 
 
 @pytest.mark.parametrize(
@@ -104,6 +113,7 @@ def delphi_backend():
     ],
 )
 def test_site_centered_grids(monkeypatch, tmp_path, delphi_backend, reach, scales):
+    DelPhi4py = pytest.importorskip("delphi4py").DelPhi4py
     monkeypatch.chdir(tmp_path)
 
     def read_files(molecule):
@@ -199,12 +209,14 @@ def test_grid_fill_and_limit(delphi_backend):
     assert params.focusing_scales == pytest.approx((0.1, 0.5, 4))
 
 
-def test_ngpb_lite_rejects_periodic_boundaries():
+@pytest.mark.parametrize("setting, value", [("pbc_dim", 2), ("nonit", 1)])
+def test_default_solver_requires_explicit_delphi_for_unsupported_modes(setting, value):
     params = DelPhiConfig()
-    params["pb_solver"] = "ngpb_lite"
-    params["pbc_dim"] = 2
-    with pytest.raises(ValueError, match="periodic"):
+    params[setting] = value
+    with pytest.raises(ValueError, match=r"pypka\[delphi\].*pb_solver = delphi4py"):
         params.check_solver_support()
+    params["pb_solver"] = "delphi4py"
+    params.check_solver_support()
 
 
 def test_ngpb_lite_local_box_too_small_is_an_error():
@@ -383,7 +395,7 @@ def test_charged_atoms_are_those_of_all_the_tautomers():
 def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch, mesh):
     from ctypes import c_double
 
-    ngpb = pytest.importorskip("nextgenpb_lite")
+    import nextgenpb_lite as ngpb
     from pypka.pb_backends.ngpb import NGPBBackend, NGPBMolecule
 
     monkeypatch.chdir(tmp_path)
