@@ -46,8 +46,36 @@ You may also try it out on a `online notebook.
 CLI
 ---
 
-The same calculation can be done via CLI by resorting to a input
-parameter file.
+For a quick run with the default settings, pass a structure directly::
+
+   pypka doctor
+   pypka validate 4lzt.pdb
+   pypka predict 4lzt.pdb --workers 4 --json results.json --csv sites.csv --manifest run.json
+
+``doctor`` checks package versions and imports, not solver licensing or
+numerical accuracy. ``validate`` prepares the structure or loads saved
+energies without running PB or Monte Carlo. Direct input selects all sites,
+uses one worker and the library defaults (including ``epsin = 20``).
+Use a parameter file to match the API example above::
+
+   pypka validate --settings parameters.dat --strict
+   pypka predict --settings parameters.dat
+
+``--workers`` and ``--ph`` override file settings. Use ``--ph 4,10`` for
+a range or ``--ph 7`` for one sample point, not a full pKa estimate.
+JSON contains the results, CSV has one row per site and pH, and the
+manifest records inputs and settings. Choose distinct new export paths.
+Relative paths are resolved from the working directory.
+
+Run ``pypka --help`` or ``pypka predict --help`` for formatted help.
+In an interactive terminal, Rich displays completed PB jobs and Monte Carlo
+pH points, with counts, percentages and estimated time remaining. The bars
+use standard error and are disabled when that stream is redirected.
+
+Use ``--quiet`` to suppress progress and summaries, ``--strict`` to
+reject unknown parameters, or ``--debug`` to retain the workspace and
+see tracebacks. Invalid command syntax exits with status 2; input and
+calculation errors return a nonzero status.
 
 .. code-block:: text
    :caption: parameters.dat

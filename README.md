@@ -54,6 +54,19 @@ changes to those references separately from changes to the calculation.
 
 ## Running calculations
 
+```bash
+pypka doctor
+pypka validate protein.cif
+pypka predict protein.cif --workers 4 --json results.json --csv sites.csv --manifest run.json
+pypka predict --settings parameters.dat --ph 4,10
+pypka parameters.dat   # original syntax
+```
+
+Direct structure input selects all sites and one worker by default. Use
+`--settings` for custom parameters. `validate` runs structure preparation
+or reads saved energies without starting PB or MC. Export paths must be new.
+Use `pypka predict --help` for options.
+
 Each `Titration` owns its parameters and results. Parallel solver runs use
 `forkserver` by default, or `spawn` where it is not available. In Python scripts, put the calculation under
 `if __name__ == "__main__":` as in the [API example](examples/API/run.py).

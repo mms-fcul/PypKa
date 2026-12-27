@@ -1,9 +1,9 @@
 import os
+import sys
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from copy import copy
-from datetime import datetime, timedelta
 from functools import partial
 from itertools import groupby
 from multiprocessing.util import Finalize
@@ -11,7 +11,6 @@ from operator import itemgetter
 from pathlib import Path
 from queue import SimpleQueue
 from tempfile import mkdtemp
-from time import monotonic
 from typing import Callable
 
 import numpy as np
@@ -46,15 +45,29 @@ def _single_threaded_workers():
         os.environ.pop(name, None)
 
 
-def _progress(label, completed, total, start):
-    remaining = (monotonic() - start) * (total - completed) / completed
-    end = datetime.now() + timedelta(seconds=remaining)
-    print(
-        f"\r{label} Run {completed:5} of {total:<10} "
-        f"Ends in {timedelta(seconds=round(remaining))} at {end:%H:%M:%S %d/%m/%Y}",
-        end="",
-        flush=True,
-    )
+@contextmanager
+def _progress(label, total):
+    if not label or sys.stderr is None or not sys.stderr.isatty():
+        yield None
+        return
+
+    from rich.console import Console
+    from rich.progress import BarColumn, MofNCompleteColumn, Progress, TimeRemainingColumn
+
+    # Refresh in the parent only, without starting a thread before PB workers fork.
+    with Progress(
+        "[bold cyan]{task.description}",
+        BarColumn(),
+        "{task.percentage:>3.0f}%",
+        MofNCompleteColumn(),
+        TimeRemainingColumn(),
+        console=Console(stderr=True),
+        auto_refresh=False,
+        redirect_stdout=False,
+        redirect_stderr=False,
+    ) as display:
+        task = display.add_task(label, total=total)
+        yield partial(display.update, task, advance=1, refresh=True)
 
 
 def run_jobs(config, job, arguments, label=None, *, processes=False):
@@ -66,13 +79,13 @@ def run_jobs(config, job, arguments, label=None, *, processes=False):
     if not workers:
         return []
 
-    start = monotonic()
     if workers == 1:
         results = []
-        for index, argument in enumerate(arguments):
-            results.append(job(argument))
-            if label:
-                _progress(label, index + 1, count, start)
+        with _progress(label, count) as advance:
+            for argument in arguments:
+                results.append(job(argument))
+                if advance:
+                    advance()
         return results
 
     if processes:
@@ -90,9 +103,11 @@ def run_jobs(config, job, arguments, label=None, *, processes=False):
             return list(pool.map(job, arguments))
         pending = {pool.submit(job, arg): i for i, arg in enumerate(arguments)}
         results = [None] * count
-        for completed, future in enumerate(as_completed(pending), 1):
-            results[pending[future]] = future.result()
-            _progress(label, completed, count, start)
+        with _progress(label, count) as advance:
+            for future in as_completed(pending):
+                results[pending[future]] = future.result()
+                if advance:
+                    advance()
         return results
 
 
@@ -147,7 +162,7 @@ def run_pb(config, tautomers, pdb_content, solver):
     jobs = [(calculation, batch) for calculation in (whole, model) for batch in batches]
     energies = {}
     try:
-        runs = run_jobs(config, job, jobs, "PB Runs:", processes=True)
+        runs = run_jobs(config, job, jobs, "PB jobs", processes=True)
     finally:
         get_backend(config).close()
     for (calculation, batch), results in zip(jobs, runs):
@@ -215,17 +230,18 @@ def _interaction_rows(config, signs, blocks):
 
 def _schedule_chains(chains, workers, progress=True):
     """Requeue each unfinished pH only after its previous slice has stopped."""
-    start = monotonic()
+    label = "MC pH points" if progress else None
     results = [None] * len(chains)
     if workers == 1:
-        for i, chain in enumerate(chains):
-            results[i] = next(result for result in chain if result is not None)
-            if progress:
-                _progress("MC", i + 1, len(chains), start)
+        with _progress(label, len(chains)) as advance:
+            for i, chain in enumerate(chains):
+                results[i] = next(result for result in chain if result is not None)
+                if advance:
+                    advance()
         return results
     completed = 0
     done = SimpleQueue()
-    with ThreadPoolExecutor(max_workers=workers) as pool:
+    with ThreadPoolExecutor(max_workers=workers) as pool, _progress(label, len(chains)) as advance:
 
         def submit(i):
             future = pool.submit(next, chains[i])
@@ -241,8 +257,8 @@ def _schedule_chains(chains, workers, progress=True):
             else:
                 results[i] = result
                 completed += 1
-                if progress:
-                    _progress("MC", completed, len(chains), start)
+                if advance:
+                    advance()
     return results
 
 
