@@ -167,9 +167,11 @@ Ready to contribute? Here's how to set up `pypka` for local development.
    ``tests/old``, including large and slow systems. ``pixi run test_old_fast``
    skips the ones marked as ``slow``.
 
-   ``lint`` runs mypy and flake8 with the settings in ``.mypy.ini`` and
-   ``.flake8``. Mypy also checks unannotated Python function bodies in
-   ``pypka/mc``, ``pypka/pb_backends`` and the preparation pipeline,
+   ``lint`` runs mypy and Ruff with the settings in ``.mypy.ini`` and
+   ``pyproject.toml``. Use ``pixi run format`` to sort imports and format
+   code with Ruff. Mypy checks
+   unannotated Python function bodies in
+   ``pypka/mc``, ``pypka/pb_backends``, results, manifests, the preparation pipeline,
    site checks and force-field rules. To reproduce the CircleCI job, run
    ``pixi run --locked -e py312 lint``.
 

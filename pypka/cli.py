@@ -2,9 +2,9 @@ import argparse
 import os
 import re
 
+from pypka import __version__
 from pypka.config import SITE_PARAMETER, validate_fixed_sites, validate_sites
 from pypka.main import Titration
-from pypka import __version__
 
 
 def _parse_fixed_sites(text):

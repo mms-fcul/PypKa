@@ -5,20 +5,20 @@ from itertools import combinations
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 from threading import Lock
-from pypka.clean.formats import get_chains_from_file
-from pypka.clean.sites import identify_tit_sites
 
 from pypka.clean import pipeline
+from pypka.clean.formats import get_chains_from_file
 from pypka.clean.pdb_out import write_output_structure
 from pypka.clean.prepare import normalize_structure
-from pypka.concurrency import create_solver, run_pb, run_interactions
+from pypka.clean.sites import identify_tit_sites
+from pypka.concurrency import create_solver, run_interactions, run_pb
 from pypka.config import Config, validate_fixed_sites
 from pypka.constants import KBOLTZ
 from pypka.manifest import snapshot_inputs
-from pypka.pb_backends import get_backend
-from pypka.site_id import SiteID
 from pypka.mc.energies import load_energies
 from pypka.mc.run_mc import MonteCarlo
+from pypka.pb_backends import get_backend
+from pypka.site_id import SiteID
 
 # The calculation workspace changes the process-wide working directory.
 _calculation_lock = Lock()

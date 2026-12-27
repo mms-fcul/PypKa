@@ -1,8 +1,9 @@
 import numpy as np
+
 from pypka.concurrency import run_mc
-from pypka.constants import KBOLTZ, PKAPLACEHOLDER, MAXNPKHALFS
-from pypka.titsite import Titsite
+from pypka.constants import KBOLTZ, MAXNPKHALFS, PKAPLACEHOLDER
 from pypka.mc.energies import save_energies
+from pypka.titsite import Titsite
 
 
 def calcpKhalfs(pH, nsites, avgs, pmean, pKs, dpH):

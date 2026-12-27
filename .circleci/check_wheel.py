@@ -1,10 +1,10 @@
 """Build and import a wheel without touching the editable Pixi installation."""
 
 import os
-from pathlib import Path
 import shutil
-from subprocess import check_call
 import sys
+from pathlib import Path
+from subprocess import check_call
 from uuid import uuid4
 
 

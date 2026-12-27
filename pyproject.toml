@@ -41,6 +41,14 @@ pypka = "pypka.cli:CLI"
 requires = ["setuptools>=69", "wheel", "Cython>=3.0.11"]
 build-backend = "setuptools.build_meta"
 
+[tool.ruff]
+target-version = "py39"
+line-length = 100
+extend-exclude = [".pixi", "docs", "tests", "*.ipynb"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "E501", "F", "C90", "I"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 norecursedirs = [".*", "build", "dist", "*.egg", "venv", "old"]
@@ -101,17 +109,14 @@ c-compiler = "*"
 
 [tool.pixi.feature.dev.pypi-dependencies]
 cython = ">=3.0.11"
-black = "*"
+ruff = "*"
 bump2version = "*"
 build = "*"
 coverage = "*"
-flake8 = "*"
-isort = "*"
 mypy = "*"
 pytest = ">=6.2.5"
 pytest-cov = "*"
 setuptools = "*"
-tox = "*"
 twine = "*"
 
 # Optional Poisson-Boltzmann solver (pb_solver = ngpb_lite). It is not published
@@ -157,8 +162,8 @@ build = "python -m build"
 compile-mc = "python setup.py build_ext --inplace"
 coverage = "coverage run --source=pypka -m pytest && coverage report -m && coverage html -d html_coverage"
 docs = "rm -f docs/pypka.rst docs/modules.rst && sphinx-apidoc -o docs/ pypka && make -C docs clean html"
-format = "isort *.py pypka/clean/*.py && black pypka"
-lint = "mypy && flake8"
+format = "ruff check --select I --fix && ruff format"
+lint = "mypy && ruff check"
 publish = "python -m twine upload dist/*"
 test = "pytest"
 test_old_fast = "pytest tests/old -m 'not slow'"

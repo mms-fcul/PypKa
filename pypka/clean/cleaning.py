@@ -1,24 +1,23 @@
+import logging
 import os
 
-from pypka.constants import (
-    LIPID_RESIDUES,
-    RNA_RESIDUES,
-    PDB_RNA_RESIDUES,
-    IONS,
-    TITRABLETAUTOMERS,
-)
-
+from pypka.clean.forcefield import input_residue, preparation_residue
 from pypka.clean.formats import (
     new_pdb_line,
     read_gro_line,
     read_pdb_line,
 )
 from pypka.clean.hydrogens import add_tautomers
-from pypka.clean.forcefield import input_residue, preparation_residue
-from pypka.clean.sites import identify_cter
 from pypka.clean.prepare import prepare_structure
+from pypka.clean.sites import identify_cter
+from pypka.constants import (
+    IONS,
+    LIPID_RESIDUES,
+    PDB_RNA_RESIDUES,
+    RNA_RESIDUES,
+    TITRABLETAUTOMERS,
+)
 from pypka.site_id import SiteID, terminal_key
-import logging
 
 logger = logging.getLogger(__name__)
 
