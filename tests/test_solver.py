@@ -303,7 +303,7 @@ def test_ngpb_lite_prepares_each_geometry_once(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "solver, ncpus, batches",
     [
-        ("ngpb_lite", 1, [[0, 1, 2, 3], [4, 5]]),
+        ("ngpb_lite", 1, [[2, 3, 4, 5], [0, 1]]),
         ("ngpb_lite", 3, [[0, 1], [2, 3], [4, 5]]),
         ("delphi4py", 1, [[0], [1], [2], [3], [4], [5]]),
     ],
@@ -315,18 +315,35 @@ def test_pb_runs_are_grouped_by_site(monkeypatch, solver, ncpus, batches):
 
     def run_jobs(config, job, arguments, label, processes):
         seen.extend(arguments)
-        return arguments
+        return [[(name, i) for i in batch] for name, batch in arguments]
 
     monkeypatch.setattr(concurrency, "run_jobs", run_jobs)
     config = SimpleNamespace(
         pypka_params=SimpleNamespace(ncpus=ncpus), delphi_params={"pb_solver": solver}
     )
-    tautomers = [SimpleNamespace(site=site) for site in "AAAABB"]
-    assert concurrency.run_pb(config, tautomers, b"", None) == list(range(6))
-    assert seen == batches
+    tautomers = [SimpleNamespace(site=site) for site in "AABBBB"]
+    model, whole = "CalcPotentialTautomer", "CalcPotentialTitratingMolecule"
+    assert concurrency.run_pb(config, tautomers, b"", None) == [
+        (model, i, whole, i) for i in range(6)
+    ]
+    # the whole molecule takes longer, as do the sites with more tautomers
+    assert seen == [(name, batch) for name in (whole, model) for batch in batches]
 
 
-def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch):
+def test_charged_atoms_are_those_of_all_the_tautomers():
+    from pypka.titsite import Titsite
+
+    site = Titsite(1, None)
+    site.tautomers = {
+        "AS1": SimpleNamespace(charge_set={"CB": 0.0, "OD1": -0.4, "HD1": 0.4}),
+        "AS2": SimpleNamespace(charge_set={"CB": 0.0, "OD1": 0.0, "HD1": 0.0}),
+    }
+    site.ref_tautomer = SimpleNamespace(charge_set={"CB": 0.0, "OD2": -0.6})
+    assert site.getChargedAtomNames() == {"OD1", "HD1", "OD2"}
+
+
+@pytest.mark.parametrize("mesh", ["graded", "local"])
+def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch, mesh):
     from ctypes import c_double
 
     ngpb = pytest.importorskip("nextgenpb_lite")
@@ -338,6 +355,7 @@ def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch):
 
     params = DelPhiConfig()
     params["pb_solver"] = "ngpb_lite"
+    params["ngpb_mesh"] = mesh
     params["scaleM"] = 2.0
     params["gsize"] = 33
     params["ionicstr"] = 0.1
@@ -357,6 +375,7 @@ def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch):
     for i, position in enumerate(atoms):
         molecule.p_atpos[i][:] = position
         molecule.p_rad3[i] = 1.5
+    molecule.charged_atoms = list(range(len(atoms)))
 
     def solve(charges):
         molecule.p_chrgv4[:] = charges

@@ -219,6 +219,8 @@ class Tautomer(object):
         new_atoms = []
 
         lookup_atoms_keys = self.molecule.config.delphi_params.lookup_atoms.keys()
+        charged_names = self.site.getChargedAtomNames()
+        charged_atoms = []
 
         for atom_position in range(delphimol.natoms):
             aID = atom_position + 1
@@ -237,6 +239,8 @@ class Tautomer(object):
 
                 if atom_id in self.site.getAtomNumbersList():
                     p_chrgv4[atom_position] = self.getCharge(atom_name)
+                    if atom_name in charged_names:
+                        charged_atoms.append(atom_position)
                 else:
                     p_chrgv4[atom_position] = 0.0
             else:
@@ -324,6 +328,7 @@ class Tautomer(object):
             extra_atoms=new_atoms,
             natoms=delphimol.natoms,
         )
+        delphimol.charged_atoms = charged_atoms
         acent = self.getSiteAcent()
 
         pdb_text = ""
@@ -422,12 +427,16 @@ class Tautomer(object):
 
         pdb_text = ""
         site_atom_position = -1
+        charged_names = self.site.getChargedAtomNames()
+        charged_atoms = []
         for atom_name, atom_id, atom_position in molecule.iterAtoms():
             if atom_id in self.site.getAtomNumbersList():
                 site_atom_position += 1
                 p_atpos[site_atom_position] = delphimol.p_atpos[atom_position]
                 p_rad3[site_atom_position] = delphimol.p_rad3[atom_position]
                 p_chrgv4[site_atom_position] = self.getCharge(atom_name)
+                if atom_name in charged_names:
+                    charged_atoms.append(site_atom_position)
                 atinf[site_atom_position].value = delphimol.atinf[atom_position].value
                 # TODO: should be done only once per site
                 if self.molecule.config.delphi_params["pbc_dim"] == 2:
@@ -456,6 +465,7 @@ class Tautomer(object):
         delphimol.changeStructureSize(
             p_atpos, p_rad3, p_chrgv4, atinf, p_iatmed, natoms=self.natoms
         )
+        delphimol.charged_atoms = charged_atoms
         acent = self.getSiteAcent()
 
         if self.molecule.config.debug:

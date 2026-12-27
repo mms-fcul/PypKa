@@ -103,7 +103,8 @@ class Titration:
             sites (dict, optional): tuple titrable residue numbers indexed by chain.
                                     Defaults to 'all' which will titrate all titrable residues.
             debug (boolean, optional): debug mode switch. Defaults to False.
-            mp_context: multiprocessing context for DelPhi (default: spawn).
+            mp_context: multiprocessing context for DelPhi (default: forkserver, or spawn
+                        where it is not available).
         """
         self.molecules = {}
         self.pKas = {}
