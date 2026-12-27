@@ -73,12 +73,14 @@ Run extend_db
    python3 extend_db.py
 
 
-New tmp.crg and tmp.siz have been generated. Please inspect them to check the new residue has been added at the bottom correctly. After the visual inspection, rename them DataBaseT.crg and DataBaseT.siz, respectively.
+New tmp.crg and tmp.siz have been generated. Please inspect them to check the new residue has been added at the bottom correctly. After the visual inspection, append the lines of the new residue to DataBaseT.crg and DataBaseT.siz.
 
 .. code-block:: bash
 
-   mv tmp.crg DataBaseT.crg
-   mv tmp.siz DataBaseT.siz
+   grep " FMO " tmp.crg >> DataBaseT.crg
+   grep " FMO " tmp.siz >> DataBaseT.siz
+
+Do not replace the DataBaseT files with the generated ones. Their charges and radii come from `CpHMD-container <https://github.com/mms-fcul/CpHMD-container/tree/main/Databases>`_ and are only extended here with residues it does not have, such as nucleic acids. The generated files would bring back older values.
 
 
 ======================
