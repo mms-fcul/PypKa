@@ -18,7 +18,10 @@ MESH_SHAPES = {"octree": 0, "local": 3, "graded": 3}
 
 # Graded mesh: distances (A) to the charged atoms of the site within which the cells
 # are at most 1, 2 and 4 times 1/scaleM wide, and maximum width (A) in the molecule.
+# The model compound needs less, as its error does not cancel that of the protein and
+# is several times smaller.
 GRADED_RADII = (4.0, 8.0, 12.0)
+MODEL_GRADED_RADII = (2.0, 4.0, 8.0)
 GRADED_MAX_CELL = 2.0
 
 # A mesh with fewer quadrants was not refined around the molecule
@@ -360,7 +363,7 @@ class NGPBBackend(PBBackend):
                 "use gsize >= {0} or a smaller scaleM".format(min_n_grid + 1)
             )
 
-    def get_options(self, acent, pqr_name):
+    def get_options(self, acent, pqr_name, radii):
         params = self.config.delphi_params
         mesh = params["ngpb_mesh"]
 
@@ -391,7 +394,7 @@ class NGPBBackend(PBBackend):
                 cz_foc=acent[2],
             )
         elif mesh == "graded":
-            options.update(refine_radii=GRADED_RADII, max_cell=GRADED_MAX_CELL)
+            options.update(refine_radii=radii, max_cell=GRADED_MAX_CELL)
         return self.ngpb.PBOptions(**options)
 
     @staticmethod
@@ -441,12 +444,12 @@ class NGPBBackend(PBBackend):
                 sitpot[indexes[pqr_index - 1]] = float(line.split()[-1])
         return sitpot
 
-    def solve(self, molecule, acent, filename, logfile):
+    def solve(self, molecule, acent, filename, logfile, radii=GRADED_RADII):
         # atoms that ngpb-lite can handle
         indexes = [
             i for i in range(molecule.natoms) if pqr_radius(molecule, i) is not None
         ]
-        options = self.get_options(acent, "system.pqr")
+        options = self.get_options(acent, "system.pqr", radii)
         geometry = (
             options,
             indexes,
@@ -510,4 +513,4 @@ class NGPBBackend(PBBackend):
         return self.solve(molecule, acent, filename, logfile)
 
     def solve_model_compound(self, molecule, acent, filename, logfile):
-        return self.solve(molecule, acent, filename, logfile)
+        return self.solve(molecule, acent, filename, logfile, MODEL_GRADED_RADII)

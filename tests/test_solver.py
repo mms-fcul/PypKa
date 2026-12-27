@@ -236,7 +236,7 @@ def test_ngpb_lite_degenerate_mesh_is_an_error(tmp_path, monkeypatch):
 
     backend = NGPBBackend.__new__(NGPBBackend)
     backend.config = SimpleNamespace(debug=False)
-    backend.get_options = lambda acent, pqr_name: None
+    backend.get_options = lambda acent, pqr_name, radii: None
     backend.ngpb = SimpleNamespace(
         prepare=lambda **kwargs: SimpleNamespace(
             solve=lambda charges: SimpleNamespace(
@@ -285,7 +285,7 @@ def test_ngpb_lite_prepares_each_geometry_once(tmp_path, monkeypatch):
 
     backend = NGPBBackend.__new__(NGPBBackend)
     backend.config = SimpleNamespace(debug=False)
-    backend.get_options = lambda acent, pqr_name: acent
+    backend.get_options = lambda acent, pqr_name, radii: acent
     backend.ngpb = SimpleNamespace(prepare=System)
 
     for x, charge in ((0.0, 1.0), (0.0, -0.5), (3.0, -0.5)):
