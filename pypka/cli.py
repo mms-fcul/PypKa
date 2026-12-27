@@ -186,7 +186,7 @@ def _doctor() -> None:
     for module in ("pypka.mc.mc", "pypka.pb_backends.exit_guard"):
         import_module(module)
         print(f"{module}: available")
-    for package in ("numpy", "pdb2pqr", "mmcif-pdbx", "delphi4py", "nextgenpb-lite"):
+    for package in ("numpy", "pdb2pqr", "gemmi", "delphi4py", "nextgenpb-lite"):
         try:
             version = metadata.version(package)
         except metadata.PackageNotFoundError:
@@ -194,7 +194,7 @@ def _doctor() -> None:
                 raise
             print("nextgenpb-lite: not installed (optional)")
             continue
-        import_module("pdbx" if package == "mmcif-pdbx" else package.replace("-", "_"))
+        import_module(package.replace("-", "_"))
         print(f"{package}: {version}")
 
 
