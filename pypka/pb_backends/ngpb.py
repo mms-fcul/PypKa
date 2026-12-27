@@ -40,8 +40,9 @@ SOLVER_OPTIONS = (
     "-p ssor -ssor_omega 0.54 -i cg -tol 0.9 -print 2 -conv_cond 2 -tol_w 0"
 )
 
-# Last system solved by this process, as (geometry, system). It is reused if only
-# the charges change, as is the case among the tautomers of a site.
+# Last system solved by this process, as (geometry, mesh, system). It is reused if only
+# the charges change, as is the case among the tautomers of a site. If the mesh changes
+# too, as among the sites of a molecule, only the surface is reused.
 _prepared: list = []
 
 
@@ -450,21 +451,18 @@ class NGPBBackend(PBBackend):
             i for i in range(molecule.natoms) if pqr_radius(molecule, i) is not None
         ]
         options = self.get_options(acent, "system.pqr", radii)
-        geometry = (
-            options,
-            indexes,
-            molecule.charged_atoms,
-            bytes(molecule.p_atpos),
-            bytes(molecule.p_rad3),
-        )
+        geometry = (indexes, bytes(molecule.p_atpos), bytes(molecule.p_rad3))
+        mesh = (options, molecule.charged_atoms)
 
         system = None
         if _prepared and _prepared[0][0] == geometry and not self.config.debug:
-            _, system = _prepared.pop()
+            _, last_mesh, system = _prepared.pop()
             workdir = system.workdir
         else:
             self.close()
             workdir = tempfile.mkdtemp(prefix=logfile + "_", dir=os.getcwd())
+            last_mesh = None
+        if last_mesh != mesh:
             self.write_pqr(molecule, indexes, os.path.join(workdir, "system.pqr"))
 
         try:
@@ -472,6 +470,8 @@ class NGPBBackend(PBBackend):
                 system = self.ngpb.prepare(
                     options=options, workdir=workdir, omp_num_threads=1
                 )
+            elif last_mesh != mesh:
+                system.reload(options)
             # same precision as in the pqr file
             result = system.solve(round(molecule.p_chrgv4[i], 5) for i in indexes)
             if result.polarization_energy is None:
@@ -498,13 +498,13 @@ class NGPBBackend(PBBackend):
             result.output_files["phi_on_atoms"], indexes, molecule.natoms
         )
 
-        _prepared.append((geometry, system))
+        _prepared.append((geometry, mesh, system))
         return result.polarization_energy, sitpot
 
     def close(self):
         # the files of failed runs are kept, as these are not in _prepared
         while _prepared:
-            _, system = _prepared.pop()
+            *_, system = _prepared.pop()
             system.close()
             if not self.config.debug:
                 shutil.rmtree(system.workdir, ignore_errors=True)
