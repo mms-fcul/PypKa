@@ -34,15 +34,13 @@ PROBE_RADIUS = 1.4
 PERFIL1 = 0.8
 PERFIL2 = 0.2
 
-# ngpb-lite defaults, except for the tolerance (1e-2). The energies change by less than
-# 1e-3 kT. It must be below 1, or LIS returns a null potential without iterating.
-SOLVER_OPTIONS = (
-    "-p ssor -ssor_omega 0.54 -i cg -tol 0.9 -print 2 -conv_cond 2 -tol_w 0"
-)
+# 1-norm of the residual. The energies change by less than 1e-6 kT below it.
+TOLERANCE = 1e-4
 
-# Last system solved by this process, as (geometry, mesh, system). It is reused if only
-# the charges change, as is the case among the tautomers of a site. If the mesh changes
-# too, as among the sites of a molecule, only the surface is reused.
+# Last system solved by this process, as (geometry, mesh, system, results). It is reused if
+# only the charges change, as is the case among the tautomers of a site. If the mesh changes
+# too, as among the sites of a molecule, only the surface is reused. The results are those
+# of the tautomers of the site that were solved together, by their charges.
 _prepared: list = []
 
 
@@ -220,6 +218,7 @@ class NGPBMolecule:
 
     def reset_data(self):
         self.charged_atoms = []
+        self.charge_sets = []
         self.p_atpos = (self.float_type * 3 * self.natoms)()
         self.p_rad3 = (self.float_type * self.natoms)()
         self.p_chrgv4 = (self.float_type * self.natoms)()
@@ -385,7 +384,8 @@ class NGPBBackend(PBBackend):
             "surface_type": 0,
             "surface_parameter": 1.4,
             "number_of_threads": 1,
-            "solver_options": SOLVER_OPTIONS,
+            "linear_solver": "mixed",
+            "tolerance": TOLERANCE,
         }
         if mesh == "local":
             options.update(
@@ -445,6 +445,19 @@ class NGPBBackend(PBBackend):
                 sitpot[indexes[pqr_index - 1]] = float(line.split()[-1])
         return sitpot
 
+    def get_charge_sets(self, molecule, indexes):
+        """Current charges, followed by the others to solve with them."""
+        charge_sets = [dict(enumerate(molecule.p_chrgv4))]
+        # the results are not kept in debug mode
+        if not self.config.debug:
+            charge_sets += molecule.charge_sets
+        # same precision as in the pqr file
+        rounded = (
+            tuple(round(charges.get(i, 0.0), 5) for i in indexes)
+            for charges in charge_sets
+        )
+        return list(dict.fromkeys(rounded))
+
     def solve(self, molecule, acent, filename, logfile, radii=GRADED_RADII):
         # atoms that ngpb-lite can handle
         indexes = [
@@ -453,10 +466,15 @@ class NGPBBackend(PBBackend):
         options = self.get_options(acent, "system.pqr", radii)
         geometry = (indexes, bytes(molecule.p_atpos), bytes(molecule.p_rad3))
         mesh = (options, molecule.charged_atoms)
+        charge_sets = self.get_charge_sets(molecule, indexes)
+        charges = charge_sets[0]
 
         system = None
         if _prepared and _prepared[0][0] == geometry and not self.config.debug:
-            _, last_mesh, system = _prepared.pop()
+            _, last_mesh, system, results = _prepared[0]
+            if last_mesh == mesh and charges in results:
+                return results[charges]
+            _prepared.clear()
             workdir = system.workdir
         else:
             self.close()
@@ -472,9 +490,9 @@ class NGPBBackend(PBBackend):
                 )
             elif last_mesh != mesh:
                 system.reload(options)
-            # same precision as in the pqr file
-            result = system.solve(round(molecule.p_chrgv4[i], 5) for i in indexes)
-            if result.polarization_energy is None:
+            solved = system.solve_many(charge_sets)
+            result = solved[-1]
+            if any(res.polarization_energy is None for res in solved):
                 raise subprocess.CalledProcessError(
                     0, "ngpb-lite", result.stdout, result.stderr
                 )
@@ -494,17 +512,23 @@ class NGPBBackend(PBBackend):
                 "or decrease scaleM.".format(result.num_quadrants, workdir)
             )
 
-        sitpot = self.read_site_potential(
-            result.output_files["phi_on_atoms"], indexes, molecule.natoms
-        )
+        results = {
+            key: (
+                res.polarization_energy,
+                self.read_site_potential(
+                    res.output_files["phi_on_atoms"], indexes, molecule.natoms
+                ),
+            )
+            for key, res in zip(charge_sets, solved)
+        }
 
-        _prepared.append((geometry, mesh, system))
-        return result.polarization_energy, sitpot
+        _prepared.append((geometry, mesh, system, results))
+        return results[charges]
 
     def close(self):
         # the files of failed runs are kept, as these are not in _prepared
         while _prepared:
-            *_, system = _prepared.pop()
+            _, _, system, _ = _prepared.pop()
             system.close()
             if not self.config.debug:
                 shutil.rmtree(system.workdir, ignore_errors=True)

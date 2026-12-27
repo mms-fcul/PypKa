@@ -114,6 +114,8 @@ class _PBJob:
     def __call__(self, argument):
         calculation, indexes = argument
         tautomers = [copy(self.tautomers[i]) for i in indexes]
+        for tautomer in tautomers:
+            tautomer.batch = tautomers
         config = tautomers[0].molecule.config
         if self.solver is None:
             # DelPhi owns ctypes pointers. Rebuild it once per child, with
