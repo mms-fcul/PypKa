@@ -1,4 +1,4 @@
-"""Build and import a wheel without touching the editable Pixi installation."""
+"""Check the installed release wheel or build a smoke-test wheel with Pixi."""
 
 import os
 import shutil
@@ -13,13 +13,15 @@ def check_install():
 
     import pypka
     from pypka.mc import mc
+    from pypka.pb_backends import exit_guard
 
     # Pixi also exposes the editable checkout via system site-packages.
     root = Path(pypka.__file__).resolve().parent
     assert root.is_relative_to(sys.prefix), root
-    native = Path(mc.__file__).resolve()
-    assert native.parent == root / "mc", native
-    assert native.name.endswith(tuple(EXTENSION_SUFFIXES)), native
+    for module, folder in ((mc, "mc"), (exit_guard, "pb_backends")):
+        native = Path(module.__file__).resolve()
+        assert native.parent == root / folder, native
+        assert native.name.endswith(tuple(EXTENSION_SUFFIXES)), native
     tables = root / "clean" / "tables"
     for family in ("GROMOS", "AMBER", "CHARMM"):
         for suffix in ("DAT", "names"):
@@ -29,7 +31,7 @@ def check_install():
         for name in ("DataBaseT.crg", "DataBaseT.siz", "sts/ASPtau1.st"):
             data = root / field / name
             assert data.read_bytes().strip(), data
-    print(f"Imported {root} and {native}")
+    print(f"Verified package and native extensions in {root}")
 
 
 def smoke_test():

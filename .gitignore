@@ -4,6 +4,7 @@
 
 *.nfs*
 *.sh
+!.github/*.sh
 
 input_clean.pdb
 clean*.pdb

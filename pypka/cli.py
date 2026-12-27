@@ -110,8 +110,8 @@ def _parse_args() -> argparse.Namespace:
   pypka parameters.dat  (legacy syntax)
 
 Documentation: https://pypka.readthedocs.io/en/latest/
-PypKa: LGPL-3.0. Optional nextgenpb-lite: GPL-3.0-or-later.
-DelPhi is proprietary and requires a license:
+PypKa: LGPL-3.0. Default nextgenpb-lite: GPL-3.0-or-later.
+Optional DelPhi is proprietary and requires a license:
 https://honiglab.c2b2.columbia.edu/software/cgi-bin/software.pl?input=DelPhi""",
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -190,9 +190,9 @@ def _doctor() -> None:
         try:
             version = metadata.version(package)
         except metadata.PackageNotFoundError:
-            if package != "nextgenpb-lite":
+            if package != "delphi4py":
                 raise
-            print("nextgenpb-lite: not installed (optional)")
+            print("delphi4py: not installed (optional)")
             continue
         import_module(package.replace("-", "_"))
         print(f"{package}: {version}")

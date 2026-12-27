@@ -78,6 +78,7 @@ def test_save_from_pb_and_replay(tmp_path):
     )
     original = Titration(dict(params, save_mc_energies=str(path)))
     data = json.loads(path.read_text())
+    assert data["provenance"]["pb_solver"] == "ngpb_lite"
     assert data["provenance"]["delphi"]["epsin"] == 2
     assert data["mc"]["pH_values"] == list(original.getTotalProtonationCurve())
     replay = Titration(dict(params, load_mc_energies_dict=data))

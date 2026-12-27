@@ -1,0 +1,68 @@
+name: PypKa CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CMAKE_BUILD_PARALLEL_LEVEL: '2'
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          environments: py312
+          locked: true
+          cache: true
+          cache-key: pixi-py312-
+      - run: pixi run --locked -e py312 lint
+
+  test:
+    name: Test (${{ matrix.environment }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [py39, py310, py311, py312, py313, py314, delphi]
+    env:
+      PIXI_ENV: ${{ matrix.environment }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          environments: ${{ matrix.environment }}
+          locked: true
+          cache: true
+          cache-key: pixi-${{ matrix.environment }}-
+      - name: Build native extensions in this checkout
+        run: pixi run --locked -e "$PIXI_ENV" compile-mc
+      - name: Check solver installation
+        run: |
+          pixi run --locked -e "$PIXI_ENV" pypka doctor
+          pixi run --locked -e "$PIXI_ENV" python - <<'PY'
+          import os
+          from importlib.util import find_spec
+          assert (find_spec("delphi4py") is not None) == (os.environ["PIXI_ENV"] == "delphi")
+          PY
+      - name: Run tests
+        run: pixi run --locked -e "$PIXI_ENV" test
+      - name: Smoke test installed wheel
+        run: pixi run --locked -e "$PIXI_ENV" python .github/check_wheel.py
