@@ -200,8 +200,9 @@ Poisson-Boltzmann Parameters
 
    1. graded: the mesh spacing is 1/:py:data:`scaleM` within 4 A of the atoms of the
       titrating site that are charged in any of its tautomers, twice that within 8 A,
-      four times that within 12 A, and at most 2 A in the rest of the molecule. It is
-      about three times faster than local, with equivalent pKas.
+      four times that within 12 A, and at most 2 A in the rest of the molecule. These
+      distances are 2, 4 and 8 A for the model compounds. It is about three times
+      faster than local, with equivalent pKas.
    2. local: only a box of :py:data:`gsize` - 1 grid spacings around the titrating
       site is meshed with a spacing of 1/:py:data:`scaleM`.
    3. octree: the whole molecule is meshed with that spacing. It is considerably
