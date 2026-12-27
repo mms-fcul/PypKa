@@ -2,6 +2,7 @@ from math import dist
 from pathlib import Path
 from shutil import copy
 
+import gemmi
 import pytest
 
 from pypka import SiteID, Titration, getTitrableSites
@@ -122,3 +123,54 @@ def test_cif_selection_and_original_manifest(tmp_path, suffix):
     )
     assert run.preprocessing_report["accepted"] == [SiteID("A", 1)]
     assert build_manifest(run)["input"]["name"] == source.name
+
+
+def _ktp_cif(tmp_path, chain, offset, insertion=" "):
+    structure = gemmi.read_structure(str(FIXTURES / "ktp/ktp_pdb_allsites/ktp.pdb"))
+    segment = structure[0][0]
+    segment.name = chain
+    for index, residue in enumerate(segment):
+        residue.seqid = gemmi.SeqId(residue.seqid.num + offset, insertion if index == 0 else " ")
+    source = tmp_path / f"{chain}.cif"
+    structure.make_mmcif_document().write_file(str(source))
+    return str(source)
+
+
+def test_author_ids_through_selection_and_fixed_sites(tmp_path):
+    source = _ktp_cif(tmp_path, "XY", 10000, "B")
+    tyrosine = SiteID("XY", 10001, "B")
+    assert tyrosine in getTitrableSites(source)[0]["XY"]
+    params = dict(structure=source, ncpus=1, progress=False)
+    run = Titration(params, sites={"XY": [tyrosine]}, fixed_sites={"XY": {"10002C": 1}},
+                    run="preprocess")
+    assert run.preprocessing_report["accepted"] == [tyrosine]
+    assert run.preprocessing_report["excluded"] == [
+        (SiteID("XY", 10002, terminal="CTR"), "fixed")
+    ]
+    with pytest.raises(ValueError, match="Cannot export"):
+        Titration(dict(params, save_pdb=str(tmp_path / "out.pdb")), run="preprocess")
+    assert not (tmp_path / "out.pdb").exists()
+
+
+def test_native_cif_solver_and_replay_parity(tmp_path):
+    source = _ktp_cif(tmp_path, "XY", 10000)
+    reference = _ktp_cif(tmp_path, "a", 0)
+    from pypka.clean.mmcif import convert_mmcif
+
+    pdb = tmp_path / "reference.pdb"
+    convert_mmcif(reference, pdb)
+    params = dict(ncpus=1, progress=False, epsin=2, gsize=41, scaleM=2,
+                  pHstep=1, mcsteps=500, eqsteps=50, seed=1234567)
+    expected = Titration(dict(params, structure=str(pdb)))
+    energies = str(tmp_path / "energies.json")
+    actual = Titration(dict(params, structure=source, save_mc_energies=energies))
+    replay = Titration(dict(params, structure=source, load_mc_energies=energies))
+    assert actual._solver_input == expected._solver_input
+    for run in (actual, replay):
+        assert [s.pK for s in run] == pytest.approx([s.pK for s in expected], abs=1e-3)
+        assert [s.site_id for s in run.results.sites] == [
+            SiteID("XY", 10001, terminal="NTR"),
+            SiteID("XY", 10001),
+            SiteID("XY", 10002, terminal="CTR"),
+        ]
+        assert run.getTitrationCurve() == expected.getTitrationCurve()

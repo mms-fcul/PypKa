@@ -23,7 +23,7 @@ from pypka.site_id import SiteID
 logger = logging.getLogger(__name__)
 
 
-SITE_PARAMETER = re.compile(r"(fixed_sites|sites)(?:_(\S))?")
+SITE_PARAMETER = re.compile(r"(fixed_sites|sites)(?:_(\S+))?")
 INPUT_PATHS = ("f_in", "f_crg", "f_siz", "load_mc_energies")
 OUTPUT_PATHS = (
     "f_out",
@@ -36,6 +36,12 @@ OUTPUT_PATHS = (
 )
 
 
+def _valid_chain(chain):
+    return isinstance(chain, str) and (
+        len(chain) == 1 or re.fullmatch(r"[a-zA-Z0-9_.-]+", chain) is not None
+    )
+
+
 def validate_sites(sites):
     if sites == "all":
         return
@@ -43,7 +49,7 @@ def validate_sites(sites):
         raise ValueError("sites must be 'all' or a nonempty chain dictionary")
     automatic = set()
     for chain, values in sites.items():
-        if not isinstance(chain, str) or len(chain) != 1:
+        if not _valid_chain(chain):
             raise ValueError(f"Invalid sites chain {chain!r}")
         if not isinstance(values, (tuple, list)) or not values:
             raise ValueError(f"Expected a nonempty site list for chain {chain!r}")
@@ -86,11 +92,7 @@ def validate_fixed_sites(fixed_sites, sites):
         raise ValueError("fixed_sites must be a chain dictionary")
     normalized = {}
     for chain, states in fixed_sites.items():
-        if (
-            not isinstance(chain, str)
-            or len(chain) != 1
-            or not isinstance(states, dict)
-        ):
+        if not _valid_chain(chain) or not isinstance(states, dict):
             raise ValueError(f"Invalid fixed_sites dictionary for chain {chain!r}")
         if not states:
             continue
@@ -168,11 +170,13 @@ class Config:
             "strict", parameters.get("strict", False), bool
         )
         seen = {}
+        is_cif = str(parameters.get("structure", "")).lower().endswith((".cif", ".mmcif"))
         for param_name, param_value in parameters.items():
             if not isinstance(param_name, str):
                 raise ValueError(f"Expected a parameter name, got {param_name!r}")
+            site_param = SITE_PARAMETER.fullmatch(param_name)
             if (
-                SITE_PARAMETER.fullmatch(param_name)
+                (site_param and (is_cif or len(site_param[2] or "") <= 1))
                 or param_name in IGNORED_PARAMS
                 or param_name == "strict"
             ):

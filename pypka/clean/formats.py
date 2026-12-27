@@ -6,6 +6,8 @@ from pypka.constants import INSERTIONCODE_OFFSET
 
 
 def new_pdb_line(serial, atom, residue, number, x, y, z, chain=" ", icode=" "):
+    if serial > 99999:
+        raise ValueError("Too many atoms for fixed-width PDB serial numbers")
     return (
         f"ATOM  {serial:5d} {atom:4} {residue:4}{chain:1}{number:4d}{icode:1}   "
         f"{x:8.3f}{y:8.3f}{z:8.3f}\n"
@@ -19,12 +21,15 @@ def new_pqr_line(
     return f"{record[:-1]}{charge:8.3f}{radius:8.3f}\n"
 
 
-def read_pdb_line(line):
-    atom = line[12:16].strip()
+def normalize_atom_name(atom):
     if len(atom) == 4 and atom[:2] in ("1H", "2H") and atom[-1] in "12":
-        atom = atom[1:] + atom[0]
+        return atom[1:] + atom[0]
+    return atom
+
+
+def read_pdb_line(line):
     return (
-        atom,
+        normalize_atom_name(line[12:16].strip()),
         int(line[6:11]),
         line[17:21].strip(),
         line[21],
