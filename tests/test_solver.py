@@ -273,8 +273,12 @@ def test_ngpb_lite_prepares_each_geometry_once(tmp_path, monkeypatch):
         def __init__(self, workdir, **kwargs):
             self.workdir = Path(workdir)
             self.charges = []
+            self.reloads = 0
             self.closed = False
             systems.append(self)
+
+        def reload(self, options):
+            self.reloads += 1
 
         def solve(self, charges):
             self.charges.append(list(charges))
@@ -300,12 +304,19 @@ def test_ngpb_lite_prepares_each_geometry_once(tmp_path, monkeypatch):
     backend.get_options = lambda acent, pqr_name, radii: acent
     backend.ngpb = SimpleNamespace(prepare=System)
 
-    for x, charge in ((0.0, 1.0), (0.0, -0.5), (3.0, -0.5)):
+    for x, charge, charged in (
+        (0.0, 1.0, [0]),
+        (0.0, -0.5, [0]),
+        (0.0, 0.0, []),
+        (3.0, -0.5, [0]),
+    ):
         molecule.p_atpos[0][0] = x
+        molecule.charged_atoms = charged
         molecule.p_chrgv4[0] = charge
         assert backend.solve(molecule, [0, 0, 0], "x.prm", "LOG_x") == (-1.0, [2.5])
 
-    assert [system.charges for system in systems] == [[[1.0], [-0.5]], [[-0.5]]]
+    assert [system.charges for system in systems] == [[[1.0], [-0.5], [0.0]], [[-0.5]]]
+    assert [system.reloads for system in systems] == [1, 0]
     assert [system.closed for system in systems] == [True, False]
     backend.close()
     assert systems[1].closed
@@ -330,6 +341,7 @@ def test_pb_runs_are_grouped_by_site(monkeypatch, solver, ncpus, batches):
         return [[(name, i) for i in batch] for name, batch in arguments]
 
     monkeypatch.setattr(concurrency, "run_jobs", run_jobs)
+    monkeypatch.setattr(concurrency, "get_backend", Mock())
     config = SimpleNamespace(
         pypka_params=SimpleNamespace(ncpus=ncpus), delphi_params={"pb_solver": solver}
     )
@@ -379,6 +391,7 @@ def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch, mesh)
         (0.27, -0.635, -0.635, 0.0, 0.0),
         (0.53, -0.548, -0.38, 0.398, 0.0),
         (0.53, -0.38, -0.548, 0.0, 0.398),
+        (1.0, 0.0, 0.0, 0.0, 0.0),
     ]
     molecule = NGPBMolecule.__new__(NGPBMolecule)
     molecule.float_type = c_double
@@ -387,11 +400,13 @@ def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch, mesh)
     for i, position in enumerate(atoms):
         molecule.p_atpos[i][:] = position
         molecule.p_rad3[i] = 1.5
-    molecule.charged_atoms = list(range(len(atoms)))
 
     def solve(charges):
+        # the last ones are those of another site, with another mesh
+        site = [0] if charges == tautomers[-1] else list(range(len(atoms)))
+        molecule.charged_atoms = site
         molecule.p_chrgv4[:] = charges
-        return backend.solve(molecule, [0, 0, 0], "x.prm", "LOG_x")
+        return backend.solve(molecule, [0.5 * len(site), 0, 0], "x.prm", "LOG_x")
 
     reused = [solve(charges) for charges in tautomers]
     assert prepare.call_count == 1
@@ -401,8 +416,8 @@ def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch, mesh)
         backend.close()
         fresh.append(solve(charges))
     backend.close()
-    assert prepare.call_count == 4
+    assert prepare.call_count == 5
 
     assert reused == fresh
-    assert len({energy for energy, _ in fresh}) == 3
+    assert len({energy for energy, _ in fresh}) == 4
     assert all(any(potential) for _, potential in fresh)

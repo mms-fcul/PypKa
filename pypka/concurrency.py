@@ -6,6 +6,7 @@ from copy import copy
 from datetime import datetime, timedelta
 from functools import partial
 from itertools import groupby
+from multiprocessing.util import Finalize
 from operator import itemgetter
 from pathlib import Path
 from queue import SimpleQueue
@@ -121,10 +122,9 @@ class _PBJob:
             pdb_file = "delphi_in_stmod.pdb"
             Path(pdb_file).write_bytes(self.pdb_content)
             self.solver = create_solver(config, pdb_file)
-        try:
-            return [getattr(t, calculation)(self.solver) for t in tautomers]
-        finally:
-            get_backend(config).close()
+            # The backend may keep data for the next sites until the child exits.
+            Finalize(None, get_backend(config).close, exitpriority=0)
+        return [getattr(t, calculation)(self.solver) for t in tautomers]
 
 
 def run_pb(config, tautomers, pdb_content, solver):
@@ -144,9 +144,11 @@ def run_pb(config, tautomers, pdb_content, solver):
     model, whole = "CalcPotentialTautomer", "CalcPotentialTitratingMolecule"
     jobs = [(calculation, batch) for calculation in (whole, model) for batch in batches]
     energies = {}
-    for (calculation, batch), results in zip(
-        jobs, run_jobs(config, job, jobs, "PB Runs:", processes=True)
-    ):
+    try:
+        runs = run_jobs(config, job, jobs, "PB Runs:", processes=True)
+    finally:
+        get_backend(config).close()
+    for (calculation, batch), results in zip(jobs, runs):
         for i, result in zip(batch, results):
             energies[calculation, i] = result
     return [(*energies[model, i], *energies[whole, i]) for i in range(len(tautomers))]
