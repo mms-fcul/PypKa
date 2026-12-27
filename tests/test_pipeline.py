@@ -128,10 +128,14 @@ def test_periodic_translation_changes_nothing(coulomb, tripeptide, shift, cutoff
         assert np.abs(charged - 20).max() < 5
 
 
-@pytest.mark.xfail(strict=True, reason="site centers ignore the periodic boundary")
-@pytest.mark.parametrize("shift", [(1.8, 0), (0, 1.6)], ids=["x", "y"])
-def test_residue_split_by_the_periodic_boundary(coulomb, tripeptide, shift):
-    options = dict(box=BOX, run="PB")
+@pytest.mark.parametrize(
+    "shift",
+    [(1.8, 0), (1.9, 0), (1.5, 0), (0, 1.6), (0, 1.4), (1.8, 1.6)],
+    ids=lambda shift: "{}-{}".format(*shift),
+)
+@pytest.mark.parametrize("cutoff", [-1, 0.6])
+def test_residue_split_by_the_periodic_boundary(coulomb, tripeptide, shift, cutoff):
+    options = dict(box=BOX, run="PB", cutoff=cutoff)
     moved = tripeptide(shift=(*shift, 0), **options)
     assert pkints(moved) == pytest.approx(pkints(tripeptide(**options)), abs=2e-3)
 
