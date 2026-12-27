@@ -182,13 +182,13 @@ class Titsite:
         return self.center
 
     def getResNumber(self, correct_icode=False):
+        number = self.res_number
         if self.res_name in ("NTR", "CTR"):
-            return terminal_number(self.res_number)
-        elif correct_icode and self.res_number in self.molecule.icodes:
-            origin_resnumb, icode = self.molecule.icodes[self.res_number]
-            return "{0}{1}".format(origin_resnumb, icode)
-        else:
-            return self.res_number
+            number = terminal_number(number)
+        if correct_icode and number in self.molecule.icodes:
+            original, code = self.molecule.icodes[number]
+            return f"{original}{code}" if code else original
+        return number
 
     def getpK(self):
         return self.pK

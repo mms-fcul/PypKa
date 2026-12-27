@@ -25,12 +25,16 @@ def identify_cter(source, known):
 
 
 def identify_tit_sites(source, chains, nomenclature="PDB", add_ser_thr=False):
+    return identify_atom_sites(_atoms(source, chains), chains, nomenclature, add_ser_thr)
+
+
+def identify_atom_sites(atoms, chains, nomenclature="PDB", add_ser_thr=False):
     sites = {chain: {} for chain in chains}
     sidechains = set(TITRABLETAUTOMERS) - {"CTR", "NTR"}
     if not add_ser_thr:
         sidechains -= {"SER", "THR"}
     started = set()
-    for chain, number, residue, atom in _atoms(source, sites):
+    for chain, number, residue, atom in atoms:
         residue = input_residue(residue, nomenclature, automatic=True)
         if residue not in PROTEIN_RESIDUES:
             continue

@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from pypka import __version__
-from pypka.constants import TITRABLETAUTOMERS
+from pypka.constants import TERMINAL_OFFSET, TITRABLETAUTOMERS
 from pypka.molecule import Molecule
 from pypka.site_id import SiteID, terminal_number
 
@@ -129,7 +129,7 @@ def _restore_identity(molecule, record, versioned):
         getattr(molecule, terminal).append(key)
     if versioned:
         identity = SiteID(**record["id"])
-        if identity.insertion_code:
+        if identity.insertion_code or not 0 < identity.residue_number < TERMINAL_OFFSET:
             molecule.icodes.setdefault(
                 key, (identity.residue_number, identity.insertion_code)
             )

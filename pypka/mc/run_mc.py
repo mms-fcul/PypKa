@@ -212,13 +212,19 @@ class MonteCarlo:
             self.coupled_sites_dict[site2].append(site1)
 
         self.text_coupled_sites = ""
+
+        def display_number(site):
+            if site.getResNumber() in site.molecule.icodes:
+                return site.getResNumber(correct_icode=True)
+            return site.res_number
+
         for site1, sites in self.coupled_sites_dict.items():
             to_print = "{:3} {:3} {:6} | {:6} -> ".format(
-                site1.molecule.chain, site1.res_name, site1.res_number, len(sites)
+                site1.molecule.chain, site1.res_name, display_number(site1), len(sites)
             )
 
             for site2 in sites:
                 to_print += "{:3} {:3} {:6}, ".format(
-                    site2.molecule.chain, site2.res_name, site2.res_number
+                    site2.molecule.chain, site2.res_name, display_number(site2)
                 )
             self.text_coupled_sites += to_print[:-2] + "\n"

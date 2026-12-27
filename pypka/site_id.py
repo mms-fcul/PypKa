@@ -82,7 +82,7 @@ class SiteID:
     ) -> int:
         """Return the legacy molecule key using this chain's insertion map."""
         number = self.residue_number
-        if self.insertion_code:
+        if self.insertion_code or (icodes and (number, "") in icodes.values()):
             matches = [
                 key
                 for key, original in (icodes or {}).items()

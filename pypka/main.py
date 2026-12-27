@@ -543,12 +543,9 @@ def getTitrableSites(pdb, ser_thr_titration=True, debug=False):
         A dict mapping all titrable sites found in the pdb file
     """
     if Path(pdb).suffix.lower() in (".cif", ".mmcif"):
-        from pypka.clean.mmcif import convert_mmcif
+        from pypka.clean.mmcif import discover_sites
 
-        with TemporaryDirectory() as directory:
-            converted = Path(directory) / "converted.pdb"
-            convert_mmcif(pdb, converted)
-            return getTitrableSites(str(converted), ser_thr_titration, debug)
+        return discover_sites(pdb, ser_thr_titration)
 
     with TemporaryDirectory() as directory:
         normalized = str(Path(directory) / "sites.pdb")
