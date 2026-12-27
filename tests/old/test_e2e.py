@@ -1,6 +1,6 @@
 """Original end-to-end regression set.
 
-Not collected by default; run it with ``pytest tests/old``.
+Not collected by default; run it with ``pixi run -e delphi test_old_full``.
 """
 
 from pathlib import Path
@@ -9,6 +9,8 @@ import pytest
 
 from pypka import Titration
 from tests.test_end_to_end import NUMERIC_TOLERANCE, check_cli_case
+
+pytest.importorskip("delphi4py")
 
 FIXTURES = Path(__file__).resolve().parents[1]
 ncpus = 4
@@ -102,6 +104,7 @@ class TestAPI(object):
             "grid_fill": 0.8,
             "ncpus": ncpus,
             "mc_convergence": "disabled",
+            "pb_solver": "delphi4py",
             "pH": "-5,15",
             "pHstep": 0.2,
             "logfile": "LOGFILE",
@@ -135,6 +138,7 @@ class TestAPI(object):
             "grid_fill": 0.8,
             "ncpus": ncpus,
             "mc_convergence": "disabled",
+            "pb_solver": "delphi4py",
             "pH": "0,15",
             "pHstep": 0.2,
             "logfile": "LOGFILE",
@@ -171,6 +175,7 @@ class TestAPI(object):
             "grid_fill": 0.8,
             "ncpus": ncpus,
             "mc_convergence": "disabled",
+            "pb_solver": "delphi4py",
             "pH": "-5,15",
             "pHstep": 0.2,
             "logfile": "LOGFILE",
@@ -203,6 +208,7 @@ class TestAPI(object):
             "grid_fill": 0.8,
             "ncpus": ncpus,
             "mc_convergence": "disabled",
+            "pb_solver": "delphi4py",
             "pH": "0,15",
             "pHstep": 0.25,
             "logfile": "LOGFILE",
@@ -238,6 +244,7 @@ class TestAPI(object):
             "grid_fill": 0.8,
             "ncpus": ncpus,
             "mc_convergence": "disabled",
+            "pb_solver": "delphi4py",
             "pH": "0,15",
             "pHstep": 0.25,
             "logfile": "LOGFILE",
@@ -296,6 +303,7 @@ class TestAPI(object):
             "structure": str(FIXTURES / "proteins/Ab269/Ab269-RBD.pdb"),
             "ncpus": ncpus,
             "mc_convergence": "disabled",
+            "pb_solver": "delphi4py",
             "epsin": 15,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -318,6 +326,7 @@ class TestAPI(object):
             "structure": str(FIXTURES / "penta/ASP/asp1.gro"),
             "ncpus": ncpus,
             "mc_convergence": "disabled",
+            "pb_solver": "delphi4py",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -344,6 +353,7 @@ class TestAPI(object):
             "structure": str(FIXTURES / "penta/CTR/ctr1.gro"),
             "ncpus": ncpus,
             "mc_convergence": "disabled",
+            "pb_solver": "delphi4py",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -370,6 +380,7 @@ class TestAPI(object):
             "structure": str(FIXTURES / "penta/CYS/protein_000.gro"),
             "ncpus": ncpus,
             "mc_convergence": "disabled",
+            "pb_solver": "delphi4py",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -396,6 +407,7 @@ class TestAPI(object):
             "structure": str(FIXTURES / "penta/GLU/protein_000.gro"),
             "ncpus": ncpus,
             "mc_convergence": "disabled",
+            "pb_solver": "delphi4py",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -422,6 +434,7 @@ class TestAPI(object):
             "structure": str(FIXTURES / "penta/HIS/protein_000.gro"),
             "ncpus": ncpus,
             "mc_convergence": "disabled",
+            "pb_solver": "delphi4py",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -448,6 +461,7 @@ class TestAPI(object):
             "structure": str(FIXTURES / "penta/LYS/protein_000.gro"),
             "ncpus": ncpus,
             "mc_convergence": "disabled",
+            "pb_solver": "delphi4py",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -474,6 +488,7 @@ class TestAPI(object):
             "structure": str(FIXTURES / "penta/NTR/protein_000.gro"),
             "ncpus": ncpus,
             "mc_convergence": "disabled",
+            "pb_solver": "delphi4py",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,
@@ -500,6 +515,7 @@ class TestAPI(object):
             "structure": str(FIXTURES / "penta/TYR/protein_001.gro"),
             "ncpus": ncpus,
             "mc_convergence": "disabled",
+            "pb_solver": "delphi4py",
             "epsin": 2,
             "ionicstr": 0.1,
             "pbc_dimensions": 0,

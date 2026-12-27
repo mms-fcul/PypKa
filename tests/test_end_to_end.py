@@ -1,4 +1,3 @@
-import importlib.util
 import re
 import shutil
 import subprocess
@@ -41,7 +40,9 @@ def check_output(actual, reference):
         ), row
 
 
-def check_cli_case(case, tmp_path):
+def check_cli_case(case, tmp_path, *, use_delphi=True):
+    if use_delphi:
+        pytest.importorskip("delphi4py")
     reference = FIXTURES / case
     settings = reference / "parameters.dat"
     _, _, params = read_settings(settings)
@@ -50,11 +51,13 @@ def check_cli_case(case, tmp_path):
     (tmp_path / settings.name).write_text(
         re.sub(r"(?m)^ncpus\s*=.*$", f"ncpus = {ncpus}", settings.read_text())
         + "\nmc_convergence = disabled\n"
+        + ("pb_solver = delphi4py\n" if use_delphi else "")
     )
     subprocess.run(
         [sys.executable, "-m", "pypka", settings.name], cwd=tmp_path, check=True
     )
-    check_output(tmp_path / "pKas.out", reference / "pKas.out")
+    expected = "pKas.out" if use_delphi else "pKas.ngpb_lite.out"
+    check_output(tmp_path / "pKas.out", reference / expected)
     if "structure_output" in params:
         filename = params["structure_output"].split(",")[0]
         assert (tmp_path / filename).read_bytes() == (reference / filename).read_bytes()
@@ -72,12 +75,13 @@ def test_pka_reference_comparison(tmp_path):
             check_output(actual, reference)
 
 
-@pytest.mark.parametrize("case", ["ktp/ktp_pdb_allsites", "proteins/5J6W"])
-def test_cli(case, tmp_path):
+@pytest.mark.parametrize("case", ["ktp/ktp_gro", "ktp/ktp_pdb_allsites", "proteins/5J6W"])
+def test_delphi_cli(case, tmp_path):
     check_cli_case(case, tmp_path)
 
 
 def test_periodic_translation_with_delphi(tripeptide):
+    pytest.importorskip("delphi4py")
     # On invalid geometries DelPhi ends its process with status 0, which in this
     # process would end pytest as if it had succeeded. In a worker it is an error.
     options = dict(box=(4, 4, 8), run="PB", gsize=41, scaleM=2, ncpus=2)
@@ -134,28 +138,15 @@ def test_parallel_matches_serial(method, serial, tmp_path, monkeypatch):
     assert not list(tmp_path.iterdir())
 
 
-@pytest.mark.skipif(
-    importlib.util.find_spec("nextgenpb_lite") is None,
-    reason="nextgenpb_lite is not installed",
-)
-def test_ngpb_lite_ktp_gro_matches_delphi4py(tmp_path):
-    reference = FIXTURES / "ktp/ktp_gro"
-    settings = reference / "parameters.dat"
-    _, _, params = read_settings(settings)
-    shutil.copy(reference / params["structure"], tmp_path)
-    # The solvers are not expected to give identical results, only equivalent
-    # ones.
-    (tmp_path / settings.name).write_text(
-        re.sub(r"(?m)^ncpus\s*=.*$", f"ncpus = {ncpus}", settings.read_text())
-        + "\nmc_convergence = disabled\npb_solver = ngpb_lite\n"
-    )
-    subprocess.run(
-        [sys.executable, "-m", "pypka", settings.name], cwd=tmp_path, check=True
-    )
+@pytest.mark.parametrize("case", ["ktp/ktp_gro", "ktp/ktp_pdb_allsites"])
+def test_default_cli(case, tmp_path):
+    check_cli_case(case, tmp_path, use_delphi=False)
+    if case != "ktp/ktp_gro":
+        return
 
     def read(path):
         return {line.split()[1]: float(line.split()[2]) for line in path.open()}
 
     assert read(tmp_path / "pKas.out") == pytest.approx(
-        read(reference / "pKas.out"), abs=0.15
+        read(FIXTURES / case / "pKas.out"), abs=0.15
     )

@@ -78,7 +78,10 @@ def build_manifest(titration):
         "versions": {
             "pypka": __version__,
             "python": platform.python_version(),
-            **{name: _version(name) for name in ("delphi4py", "pdb2pqr", "numpy", "gemmi")},
+            **{
+                name: _version(name)
+                for name in ("nextgenpb-lite", "delphi4py", "pdb2pqr", "numpy", "gemmi")
+            },
         },
         "settings": {
             key: getattr(params, key)

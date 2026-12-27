@@ -24,12 +24,15 @@ dependencies = [
   "psutil",
   "rich>=13",
   "rich-argparse>=1.5",
-  "delphi4py==1.6.1",
+  "nextgenpb-lite==1.0.0",
   "gemmi>=0.7.5,<0.8",
   "pdb2pqr==3.6.2; python_version < '3.10'",
   "pdb2pqr==3.8.0; python_version >= '3.10'",
   "numpy>=2,<3"
 ]
+
+[project.optional-dependencies]
+delphi = ["delphi4py==1.6.1"]
 
 [project.urls]
 Homepage = "https://pypka.org"
@@ -76,9 +79,25 @@ platforms = ["linux-64"]
 
 [tool.pixi.feature.runtime.dependencies]
 numpy = ">=2,<3"
+# Build the pinned solver from source until its wheels are on PyPI.
+cxx-compiler = "*"
+cmake = "*"
+ninja = "*"
+make = "*"
+zlib = "*"
+cgal-cpp = "*"
+libboost-devel = "*"
+gmp = "*"
+mpfr = "*"
+tbb-devel = "*"
+scikit-build-core = ">=0.10"
 
 [tool.pixi.feature.runtime.pypi-dependencies]
 pypka = { path = ".", editable = true }
+nextgenpb-lite = { git = "https://github.com/concept-lab/NextGenPB", rev = "69d67aed13b38c8e6c635ecfafd3a352f4de082d" }
+
+[tool.pixi.feature.runtime.pypi-options]
+no-build-isolation = ["nextgenpb-lite"]
 
 [tool.pixi.feature.py39.dependencies]
 python = "3.9.*"
@@ -114,30 +133,6 @@ pytest = ">=6.2.5"
 pytest-cov = "*"
 setuptools = "*"
 tox = "*"
-twine = "*"
-
-# Optional Poisson-Boltzmann solver (pb_solver = ngpb_lite). It is not published
-# on PyPI and needs a C++ toolchain with CGAL/Boost, so it is only offered here.
-# nextgenpb-lite supports Python 3.10-3.13. It is pinned to a commit of its
-# nextgenpb-lite branch.
-[tool.pixi.feature.ngpb.dependencies]
-cxx-compiler = "*"
-cmake = "*"
-ninja = "*"
-make = "*"
-zlib = "*"
-cgal-cpp = "*"
-libboost-devel = "*"
-gmp = "*"
-mpfr = "*"
-tbb-devel = "*"
-scikit-build-core = ">=0.10"
-
-[tool.pixi.feature.ngpb.pypi-dependencies]
-nextgenpb-lite = { git = "https://github.com/concept-lab/NextGenPB", rev = "69d67aed13b38c8e6c635ecfafd3a352f4de082d" }
-
-[tool.pixi.feature.ngpb.pypi-options]
-no-build-isolation = ["nextgenpb-lite"]
 
 [tool.pixi.feature.docs.pypi-dependencies]
 recommonmark = "*"
@@ -150,7 +145,7 @@ py39 = { features = ["runtime", "py39", "dev"] }
 py310 = { features = ["runtime", "py310", "dev"] }
 py311 = { features = ["runtime", "py311", "dev"] }
 py312 = { features = ["runtime", "py312", "dev"] }
-ngpb = { features = ["runtime", "py312", "dev", "ngpb"] }
+delphi = { features = ["runtime", "py312", "dev", "delphi"] }
 py313 = { features = ["runtime", "py313", "dev"] }
 py314 = { features = ["runtime", "py314", "dev"] }
 
@@ -161,7 +156,6 @@ coverage = "coverage run --source=pypka -m pytest && coverage report -m && cover
 docs = "rm -f docs/pypka.rst docs/modules.rst && sphinx-apidoc -o docs/ pypka && make -C docs clean html"
 format = "isort *.py pypka/clean/*.py && black pypka"
 lint = "mypy && flake8"
-publish = "python -m twine upload dist/*"
 test = "pytest"
 test_old_fast = "pytest tests/old -m 'not slow'"
 test_old_full = "pytest tests/old"

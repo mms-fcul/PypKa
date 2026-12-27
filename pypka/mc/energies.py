@@ -32,6 +32,7 @@ def save_energies(config, energies):
         "pypka_version": __version__,
         "force_field": params.ffID,
         "temperature": params.temp,
+        "pb_solver": pb.pb_solver,
         "delphi": {
             k: getattr(pb, k)
             for k in (

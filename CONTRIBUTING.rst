@@ -134,10 +134,8 @@ Ready to contribute? Here's how to set up `pypka` for local development.
     $ cd pypka/
     $ pixi install
 
-   Structure preparation runs entirely in Python 3. The ``py314`` environment
-   builds delphi4py from source, requiring a C++ compiler and GNU Fortran
-   10 or newer. CircleCI provides these tools outside the Python 3 Pixi
-   environment.
+   Pixi builds NextGenPB Lite from pinned source until its wheels are available.
+   The ``delphi`` environment also installs the optional DelPhi backend.
 
 4. Create a branch for local development::
 
@@ -151,26 +149,30 @@ Ready to contribute? Here's how to set up `pypka` for local development.
     $ pixi run lint
     $ pixi run test
 
-   CircleCI runs the same tests on Python 3.9 through 3.14. To reproduce one
-   job, run ``pixi run --locked -e py312 test``.
+   GitHub Actions runs the same tests on Python 3.9 through 3.14. To reproduce one
+   job, run ``pixi run --locked -e py312 test``. Run
+   ``pixi run --locked -e delphi test`` to include the DelPhi regressions.
+   Each job also checks the installed wheel with
+   ``pixi run --locked -e py312 python .github/check_wheel.py`` (substitute
+   the environment being tested).
 
-   The default tests check each stage against an independent answer:
+   The combined suites check each stage against an independent answer:
    DelPhi against the analytic potential of an ion, the Monte Carlo sampler
    against exact enumeration, and the energies against a direct sum over atoms.
-   For the last one, the ``coulomb`` fixture replaces DelPhi by the closed-form
+   For the last one, the ``coulomb`` fixture replaces the PB solver by the closed-form
    solver in ``tests/reference.py``, so a complete titration takes well under a
    second. Prefer it for new tests and only add a DelPhi run when the solver
    itself matters. Known bugs are strict ``xfail`` tests: remove the marker
    when fixing them.
 
-   ``pixi run test_old_full`` runs all the previous end-to-end regressions in
-   ``tests/old``, including large and slow systems. ``pixi run test_old_fast``
+   ``pixi run -e delphi test_old_full`` runs all the previous end-to-end regressions in
+   ``tests/old``, including large and slow systems. ``pixi run -e delphi test_old_fast``
    skips the ones marked as ``slow``.
 
    ``lint`` runs mypy and flake8 with the settings in ``.mypy.ini`` and
    ``.flake8``. Mypy also checks unannotated Python function bodies in
    ``pypka/mc``, ``pypka/pb_backends`` and the preparation pipeline,
-   site checks and force-field rules. To reproduce the CircleCI job, run
+   site checks and force-field rules. To reproduce the GitHub Actions job, run
    ``pixi run --locked -e py312 lint``.
 
 6. Commit your changes and push your branch to GitHub::
@@ -196,13 +198,26 @@ Before you submit a pull request, check that it meets these guidelines:
 Deploying
 ---------
 
-A reminder for the maintainers on how to deploy.
-Make sure all your changes are committed.
-Then run::
+The ``PypKa distribution`` workflow builds one sdist and six x86-64 Linux
+wheels from it. It checks both installation variants in clean Python 3.9-3.14
+containers outside the source tree. Run it manually without publishing or
+push a matching version tag (e.g. ``v3.0.0a1``) for a dry run.
 
-$ bump2version patch # possible: major / minor / patch
-$ git push
-$ git push --tags
-$ pixi run build
-$ pixi run publish
+To reproduce locally, start with an empty ``dist/`` and Docker running::
+
+    $ bash .github/build-release.sh
+    $ bash .github/check-release.sh 3.12
+
+Before NextGenPB Lite is on PyPI, set ``SOLVER_WHEELS`` to the absolute
+path of its local wheel directory for the second command. Hosted checks
+require the pinned solver release on PyPI. Once available, remove the
+NextGenPB Git pin, build tools and no-build-isolation setting from the Pixi
+runtime, then regenerate ``pixi.lock``.
+
+For publication, configure a protected ``pypi`` GitHub environment with
+required reviewers and register ``distribution.yml`` as a PyPI Trusted
+Publisher for that environment. Dispatch the workflow **on the version tag**
+with ``publish`` enabled. Approve only after checking the install matrix and
+the solver-specific reference results. The publish job uploads those exact
+artifacts without rebuilding; the final job installs that version from PyPI.
 

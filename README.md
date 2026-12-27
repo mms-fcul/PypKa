@@ -1,4 +1,4 @@
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mms-fcul/PypKa/blob/master/examples/notebook/pypka.ipynb) [![CircleCI](https://circleci.com/gh/mms-fcul/PypKa.svg?style=svg)](https://circleci.com/gh/mms-fcul/PypKa) [![Documentation Status](https://readthedocs.org/projects/pypka/badge/?version=latest)](https://pypka.readthedocs.io/en/latest/?badge=latest)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mms-fcul/PypKa/blob/master/examples/notebook/pypka.ipynb) [![PypKa CI](https://github.com/mms-fcul/PypKa/actions/workflows/ci.yml/badge.svg)](https://github.com/mms-fcul/PypKa/actions/workflows/ci.yml) [![Documentation Status](https://readthedocs.org/projects/pypka/badge/?version=latest)](https://pypka.readthedocs.io/en/latest/?badge=latest)
 
 [![PyPI version](https://badge.fury.io/py/pypka.svg)](https://badge.fury.io/py/pypka)  [![PyPI - Downloads](https://img.shields.io/pypi/dm/pypKa)](https://badge.fury.io/py/pypKa)
 
@@ -26,6 +26,19 @@ Documentation can be found [here](https://pypka.readthedocs.io/en/latest/)
 
 Starting templates for the the API and CLI usage can be found [here](https://pypka.readthedocs.io/en/latest/example.html) while a online notebook is hosted at [Google Colab](https://colab.research.google.com/github/mms-fcul/PypKa/blob/master/pypka/example/notebook/pypka.ipynb)
 
+## Installing v3
+
+Use CPython 3.9–3.14 on x86-64 Linux with glibc 2.28 or newer, including
+Linux under WSL2. Other platforms are best effort.
+
+Until NextGenPB Lite is on PyPI, run `pixi run pypka doctor` from this
+checkout. Pixi builds the pinned solver automatically. For a local wheel
+installation see the [installation guide](docs/source/getting_started/installation.rst).
+
+Once both packages are published, use `python -m pip install pypka`
+for NextGenPB Lite or `python -m pip install "pypka[delphi]"` for both solvers.
+Run `pypka doctor` to check your installation.
+
 ## Development
 
 This repository is managed with [Pixi](https://pixi.sh). PDB2PQR and
@@ -34,10 +47,11 @@ wheel includes the preparation tables and atom naming rules:
 
 ```bash
 pixi install
-pixi run test           # default suite, also run by CircleCI (under a minute)
-pixi run test_old_fast  # previous end-to-end regressions on small systems
-pixi run test_old_full  # all previous end-to-end regressions, slow
-pixi run lint           # mypy and flake8, also run by CircleCI
+pixi run test           # default suite without DelPhi
+pixi run -e delphi test # include DelPhi-specific tests
+pixi run -e delphi test_old_fast  # previous end-to-end regressions on small systems
+pixi run -e delphi test_old_full  # all previous end-to-end regressions, slow
+pixi run lint           # mypy and flake8, also run by GitHub Actions
 ```
 
 PypKa supports CPython 3.9 through 3.14. One Pixi environment is provided per
@@ -48,7 +62,8 @@ pixi run -e py314 test
 ```
 
 CLI tests run in temporary directories and compare against the checked-in
-`pKas.out` and structure files beside each case's `parameters.dat`. Review
+`pKas.ngpb_lite.out` (NextGenPB Lite), `pKas.out` (DelPhi) and structure
+files beside each case's `parameters.dat`. Review
 changes to those references separately from changes to the calculation.
 
 ## Running calculations
@@ -72,14 +87,14 @@ Each `Titration` owns its parameters and results. Parallel solver runs use
 Use `ncpus=1` for serial execution, or pass `mp_context` to `Titration`
 to use another multiprocessing context for the solver.
 
-PypKa uses delphi4py as Poisson-Boltzmann solver. Optionally,
+PypKa 3 uses
 [NextGenPB Lite](https://github.com/concept-lab/NextGenPB/tree/nextgenpb-lite)
-can be used instead with `pb_solver = ngpb_lite`:
+by default (`pb_solver = ngpb_lite`).
 
-```bash
-pixi install -e ngpb
-pixi run -e ngpb pypka parameters.dat
-```
+For periodic boundaries or nonlinear PB, obtain a DelPhi license, set
+`pb_solver = delphi4py` and run `pixi run -e delphi pypka parameters.dat`.
+The `pypka[delphi]` extra adds DelPhi without changing the default.
+PypKa never switches solvers automatically. Results can differ between solvers.
 
 Interaction and Monte Carlo kernels release the GIL and use up to `ncpus`
 threads sharing read-only numerical inputs. Small interaction workloads run
@@ -179,7 +194,7 @@ For more info check [CONTRIBUTING](./CONTRIBUTING.rst)
   download the DelPhi license
   [here](https://honiglab.c2b2.columbia.edu/software/cgi-bin/software.pl?input=DelPhi)
 
-  nextgenpb-lite, the optional alternative solver, is distributed under the
+  nextgenpb-lite, the default solver, is distributed under the
   GPL-3.0-or-later.
 
 ## Contacts

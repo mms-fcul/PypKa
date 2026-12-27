@@ -11,6 +11,7 @@ clean_pdb = False
 CpHMD_mode = True
 sts = sts_cphmd
 nlit = 100
+pb_solver = delphi4py
 nonit = 5
 ffID = CHARMM36m
 save_pdb = delphi.pdb
