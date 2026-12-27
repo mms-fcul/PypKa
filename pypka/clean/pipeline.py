@@ -1,7 +1,7 @@
 """Prepare a solver input in the caller's private calculation workspace."""
 
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from pypka.clean.checksites import (
@@ -31,10 +31,12 @@ class PreparedStructure:
 def _normalize(params, report):
     source = params.f_in
     if params.f_in_extension in ("cif", "mmcif"):
-        from pypka.clean.mmcif import convert_mmcif
+        from pypka.clean.mmcif import prepare_mmcif
 
-        convert_mmcif(source, "converted.pdb")
-        source = "converted.pdb"
+        report["insertions"] = prepare_mmcif(source, "input.pdb", report)
+        if (params.f_structure_out or params.save_pdb) and report["remapped"]:
+            raise ValueError("Cannot export remapped mmCIF identifiers to PDB")
+        return "input.pdb"
     elif params.f_in_extension == "gro":
         params.setBox(gro2pdb(source, "converted.pdb"))
         source = "converted.pdb"
@@ -147,10 +149,47 @@ def _finish_report(report, molecules, candidates, fixed_sites, automatic):
     )
 
 
+def _local_chains(requested, fixed_sites, aliases):
+    if requested == "all":
+        return requested, fixed_sites
+    for chain in set(requested) | set(fixed_sites):
+        if chain in aliases.values() or (len(chain) > 1 and chain not in aliases):
+            raise ValueError(f"Unknown author chain {chain!r}")
+    if not aliases:
+        return requested, fixed_sites
+    sites = {}
+    for chain, selectors in requested.items():
+        local = aliases.get(chain, chain)
+        sites[local] = [
+            replace(site, chain=local) if isinstance(site, SiteID) else site
+            for site in selectors
+        ]
+    return sites, {aliases.get(c, c): states for c, states in fixed_sites.items()}
+
+
+def _restore_chains(report, molecules, sequence, fixed):
+    original = {v: k for k, v in report["chain_aliases"].items()}
+    for molecule in molecules.values():
+        molecule.chain = original.get(molecule.chain, molecule.chain)
+    for mapping in (molecules, sequence, fixed, report["insertions"]):
+        restored = {original.get(k, k): v for k, v in mapping.items()}
+        mapping.clear()
+        mapping.update(restored)
+    repaired = []
+    for local, key, atom in report["repaired_atoms"]:
+        chain = original.get(local, local)
+        number, code = report["insertions"].get(chain, {}).get(key, (key, ""))
+        repaired.append((chain, f"{number}{code}" if code else number, atom))
+    report["repaired_atoms"] = repaired
+
+
 def prepare(config, requested, fixed_sites) -> PreparedStructure:
     """Resolve sites, prepare atoms and return results independent of scratch files."""
     report = {"requested": deepcopy(requested), "repaired_atoms": []}
-    source = _normalize(config.pypka_params, report)
+    params = config.pypka_params
+    source = _normalize(params, report)
+    aliases = report.get("chain_aliases", {})
+    requested, fixed_sites = _local_chains(requested, fixed_sites, aliases)
     molecules, residues, automatic = _select(
         config, source, requested, fixed_sites, report["insertions"]
     )
@@ -166,7 +205,10 @@ def prepare(config, requested, fixed_sites) -> PreparedStructure:
     check_sites_integrity(config, source, molecules, residues)
     # PDB2PQR aliases a blank chain to "_"; reports retain the author chain.
     prepared_fixed = {
-        key: fixed_sites[molecule.chain].copy()
+        key: {
+            SiteID.from_legacy(molecule.chain, site).to_internal(molecule.icodes): state
+            for site, state in fixed_sites[molecule.chain].items()
+        }
         for key, molecule in molecules.items()
         if molecule.chain in fixed_sites
     }
@@ -178,6 +220,10 @@ def prepare(config, requested, fixed_sites) -> PreparedStructure:
     author_fixed = {
         molecules[key].chain: states for key, states in prepared_fixed.items()
     }
+    if "chain_aliases" in report:
+        original = {v: k for k, v in aliases.items()}
+        candidates = {replace(s, chain=original.get(s.chain, s.chain)) for s in candidates}
+        _restore_chains(report, molecules, sequence, author_fixed)
     _finish_report(report, molecules, candidates, author_fixed, automatic)
     return PreparedStructure(
         molecules, sequence, Path(SOLVER_INPUT).read_bytes(), report
