@@ -5,12 +5,22 @@ from shutil import copy
 import pytest
 
 from pypka import SiteID, Titration, getTitrableSites
+from pypka.clean.checksites import calculate_site_centers
 from pypka.clean.formats import new_pdb_line, read_pdb_line
 from pypka.clean.hydrogens import add_tautomers
 from pypka.clean.prepare import prepare_structure
 from pypka.manifest import build_manifest
 
 FIXTURES = Path(__file__).parent
+
+
+def test_site_centers_share_periodic_origin_without_wrapping_z():
+    hydrogens = [(1, 9, 11), (2, 0, 13)]
+    atoms = [(9, 1, 1), *hydrogens]
+    focus, centroid = calculate_site_centers(atoms, hydrogens, (10, 10, 10))
+    assert focus == [10.5, 0, 7]
+    assert centroid == (11.5, -0.5, 12)
+    assert calculate_site_centers(atoms, hydrogens) == ([5, 4.5, 7], (1.5, 4.5, 12))
 
 
 @pytest.mark.parametrize(

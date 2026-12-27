@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from pypka import Titration
+from pypka import SiteID, Titration
 from pypka.cli import read_settings
 from tests.reference import KTP_PDB, ExpectedTitration, pkints, read_states
 
@@ -247,16 +247,95 @@ def test_fixed_site_keeps_the_charges_of_its_state(coulomb, tripeptide, state):
     assert {name: prepared[name] for name in charges} == pytest.approx(charges)
 
 
-def test_chain_order_and_distant_chains_do_not_matter(coulomb, tripeptide):
+def _two_chains():
     lines = KTP_PDB.read_text().splitlines()
     atoms = [line for line in lines if line.startswith("ATOM")]
-    chains = {
+    return {
         name: [
             f"{line[:21]}{name}{line[22:30]}{float(line[30:38]) + x:8.3f}{line[38:]}"
             for line in atoms
         ]
         for name, x in (("A", 0), ("B", 300))
     }
+
+
+def test_multichain_fixed_sidechain(coulomb, tmp_path):
+    chains = _two_chains()
+    source = tmp_path / "chains.pdb"
+    source.write_text("\n".join(chains["A"] + chains["B"]))
+    run = Titration(
+        dict(structure=str(source), ncpus=1, epsin=2, pH="7", mcsteps=100),
+        sites={"A": ["1N", "2C"], "B": ["1N", "1", "2C"]},
+        fixed_sites={"A": {1: 1}},
+    )
+    assert run.preprocessing_report["excluded"] == [(SiteID("A", 1), "fixed")]
+    assert [(s.molecule.chain, s.res_name) for s in run] == [
+        ("A", "NTR"),
+        ("A", "CTR"),
+        ("B", "NTR"),
+        ("B", "TYR"),
+        ("B", "CTR"),
+    ]
+    records = run._solver_input.decode().splitlines()[:-2]
+    assert [int(line[6:11]) for line in records] == list(range(len(records)))
+    assert [line[21] for line in records] == sorted(line[21] for line in records)
+    assert {line[21] for line in records if "TY1" in line} == {"A"}
+    check_energies(run)
+
+
+def test_unselected_chain_before_fixed_sites(coulomb, tmp_path):
+    source = tmp_path / "background.pdb"
+    peptide = FIXTURES / "ktp/ktp_pdb_allsites_noclean/ktp_noclean.pdb"
+    atoms = [
+        line for line in peptide.read_text().splitlines() if line.startswith("ATOM")
+    ]
+    # Same number on opposite sides of the chain boundary, no TER and no final newline.
+    source.write_text(
+        "ATOM     44 CA   ALA B   1     120.590  22.390   8.780\n" + "\n".join(atoms)
+    )
+    run = Titration(
+        dict(structure=str(source), clean_pdb=False, ncpus=1, epsin=2),
+        sites={" ": ["1N", "2C"]},
+        fixed_sites={" ": {1: 1}},
+        run="preprocess",
+    )
+    assert run.sequence["B"] == {1: "ALA"}
+    assert run._solver_input.splitlines()[0][17:22] == b"ALA B"
+    assert [site.res_name for site in run] == ["NTR", "CTR"]
+
+
+def test_cleaned_blank_chain_keeps_fixed_terminal_identity(coulomb):
+    run = Titration(
+        dict(structure=str(KTP_PDB), ncpus=1, epsin=2),
+        sites={" ": ["1", "2C"]},
+        fixed_sites={" ": {"1N": 1}},
+        run="preprocess",
+    )
+    assert run.preprocessing_report["excluded"] == [
+        (SiteID(" ", 1, terminal="NTR"), "fixed")
+    ]
+    assert [site.res_name for site in run] == ["TYR", "CTR"]
+    assert b"NT1 " in run._solver_input
+
+
+def test_preparation_keeps_settings_separate_from_runtime(
+    coulomb, tripeptide, tmp_path
+):
+    run = tripeptide(box=BOX, scaleP=0.5, save_pdb="output.pdb", run="preprocess")
+    settings = run.config.settings
+    assert settings.pypka_params.f_in == "tripeptide.gro"
+    assert settings.pypka_params.save_pdb == "output.pdb"
+    assert settings.pypka_params.box == []
+    assert settings.delphi_params.scaleP == 0.5
+    assert settings.delphi_params.reference_charges is None
+    assert run.config.pypka_params.box == [40, 40, 80]
+    assert run.config.delphi_params.scaleP == 2
+    assert run._solver_input == (tmp_path / "output.pdb").read_bytes()
+    assert not list(tmp_path.glob("pypka-*"))
+
+
+def test_chain_order_and_distant_chains_do_not_matter(coulomb, tripeptide):
+    chains = _two_chains()
 
     def titrate(names):
         structure = Path(f"{names}.pdb")
@@ -289,6 +368,25 @@ def test_chain_order_and_distant_chains_do_not_matter(coulomb, tripeptide):
         assert together.keys() == alone.keys()
         for key, values in together.items():
             assert values == pytest.approx(alone[key], abs=1e-3)
+
+
+def test_fixed_terminal_report_and_lookup(coulomb, tripeptide):
+    run = tripeptide(sites=["1", "2C"], fixed_sites={"A": {"1N": 1}})
+    report = run.preprocessing_report
+    assert report["requested"] == {"A": ["1", "2C"]}
+    assert report["excluded"] == [(SiteID("A", 1, terminal="NTR"), "fixed")]
+    assert report["accepted"] == [SiteID("A", 1), SiteID("A", 2, terminal="CTR")]
+    assert SiteID.from_site(run["A"]["CTR"]) == report["accepted"][1]
+    with pytest.raises(ValueError, match="NTR"):
+        run["A"]["NTR"]
+
+
+def test_quiet_solver_skips_debug_serialization(coulomb, tripeptide, monkeypatch):
+    def unexpected(*args, **kwargs):
+        pytest.fail("Non-debug calculations should not format solver PDB records")
+
+    monkeypatch.setattr("pypka.tautomer.new_pdb_line", unexpected)
+    tripeptide()
 
 
 def test_debug_does_not_change_the_result(coulomb, tripeptide, tmp_path, capsys):

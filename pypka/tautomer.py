@@ -77,10 +77,6 @@ class Tautomer(object):
                 cols = line.split()
                 if nline > 1:
                     atom_name = cols[1]
-                    # if atom_name == "C" and res_name == "CTR":
-                    #    atom_name = "CT"
-                    # elif atom_name in ('O1', 'O2') and res_name == 'CTR':
-                    #    atom_name = atom_name[0] + 'T' + atom_name[1]
                     charge_set1[atom_name] = float(cols[-2])
                     charge_set2[atom_name] = float(cols[-1])
                 else:
@@ -214,9 +210,6 @@ class Tautomer(object):
                 box_x,
                 box_y,
             ) = self.getCenteringDetails()
-        pdb_text = ""
-        crg = "!crg file created by gen_files.awk\n" "atom__resnumbc_charge_\n"
-        siz = "!siz file created by gen_files.awk\n" "atom__res_radius_\n"
         new_atoms = []
 
         lookup_atoms_keys = self.molecule.config.delphi_params.lookup_atoms.keys()
@@ -225,15 +218,6 @@ class Tautomer(object):
         site_atoms = {}
 
         for atom_position in range(delphimol.natoms):
-            aID = atom_position + 1
-
-            aname, resname, chain, resnumb = self.read_atom_details(
-                atinf, atom_position
-            )
-            x, y, z = self.read_atom_positions(p_atpos, atom_position)
-
-            pdb_text += new_pdb_line(aID, aname, resname, resnumb, x, y, z, chain=chain)
-
             if atom_position in lookup_atoms_keys:
                 atom_id, atom_name = self.molecule.config.delphi_params.lookup_atoms[
                     atom_position
@@ -249,19 +233,6 @@ class Tautomer(object):
             else:
                 p_chrgv4[atom_position] = 0.0
 
-            if float(p_chrgv4[atom_position]) < 0.0:
-                signal = "-"
-            else:
-                signal = " "
-
-            crg += "{0:<6}{1:<7}  {3}{2:0<5} \n".format(
-                aname, resname, round(abs(p_chrgv4[atom_position]), 3), signal
-            )
-
-            siz += "{0:<6}{1:<4} {2:0<5} \n".format(
-                aname, resname, round(abs(p_rad3[atom_position]), 3)
-            )
-
             # TODO: quick fix, should be done only once per site
             if self.molecule.config.delphi_params["pbc_dim"] == 2:
                 p_atpos[atom_position][0] += offset_x
@@ -272,17 +243,6 @@ class Tautomer(object):
                     p_atpos[atom_position], box_x, box_y
                 )
 
-                # Comment 15 May 2019
-                # No rounding is better, however, pypka calculations
-                # are no longer comparable to delphiT ones due to this #noregrets
-                # rounding_precision = decimal.Decimal('0.01')
-                # x_dec = decimal.Decimal(p_atpos[atom_position][0])
-                # y_dec = decimal.Decimal(p_atpos[atom_position][1])
-                # z_dec = decimal.Decimal(p_atpos[atom_position][2])
-                # p_atpos[atom_position][0] = float(x_dec.quantize(rounding_precision))
-                # p_atpos[atom_position][1] = float(y_dec.quantize(rounding_precision))
-                # p_atpos[atom_position][2] = float(z_dec.quantize(rounding_precision))
-
                 pbc_atoms = self.add_pbc(
                     p_atpos[atom_position][0],
                     p_atpos[atom_position][1],
@@ -292,8 +252,11 @@ class Tautomer(object):
                     p_chrgv4[atom_position],
                     atinf[atom_position].value,
                 )
-                # pbc_atoms = []
                 new_atoms += pbc_atoms
+
+        if self.molecule.config.debug:
+            # Charge and radius files describe the original atoms before truncation.
+            self._write_debug_parameters(atinf, p_chrgv4, p_rad3, delphimol.natoms)
 
         if self.molecule.config.delphi_params["truncated_grid"]:
             # The atoms were already moved to the periodic box centered on the site.
@@ -335,6 +298,22 @@ class Tautomer(object):
         delphimol.charge_sets = self.getChargeSets(site_atoms)
         acent = self.getSiteAcent()
 
+        if self.molecule.config.debug:
+            self._write_debug_molecule(delphimol, natoms, acent)
+        return delphimol, acent
+
+    def _write_debug_parameters(self, atinf, charges, radii, natoms):
+        prefix = f"P_{self.site.res_number}-{self.name}"
+        with open(prefix + ".crg", "w") as crg, open(prefix + ".siz", "w") as siz:
+            crg.write("!crg file created by gen_files.awk\natom__resnumbc_charge_\n")
+            siz.write("!siz file created by gen_files.awk\natom__res_radius_\n")
+            for i in range(natoms):
+                aname, resname, _, _ = self.read_atom_details(atinf, i)
+                sign = "-" if float(charges[i]) < 0.0 else " "
+                crg.write(f"{aname:<6}{resname:<7}  {sign}{round(abs(charges[i]), 3):0<5} \n")
+                siz.write(f"{aname:<6}{resname:<4} {round(abs(radii[i]), 3):0<5} \n")
+
+    def _write_debug_molecule(self, delphimol, natoms, acent):
         pdb_text = ""
         for i in range(natoms):
             aID = i + 1
@@ -353,57 +332,21 @@ class Tautomer(object):
                 )
 
         box = self.molecule.config.pypka_params.box
-        if self.molecule.config.debug:
-            filename = "P_{2}-{1}-{0}.pdb".format(
-                self.name, self.site.res_number, self.site.molecule.chain
-            )
-            with open(filename, "w") as f_new:
-                x, y, z = acent
-                pdb_text += new_pdb_line(-1, "P", "CNT", -1, x, y, z)
-
-                pdb_text += new_pdb_line(-2, "P", "BOX", -2, 0, 0, 0)
-                pdb_text += new_pdb_line(-2, "P", "BOX", -2, box[0], 0, 0)
-                pdb_text += new_pdb_line(-2, "P", "BOX", -2, 0, box[1], 0)
-                pdb_text += new_pdb_line(-2, "P", "BOX", -2, box[0], box[1], 0)
-                pdb_text += new_pdb_line(-2, "P", "BOX", -2, 0, 0, box[2])
-                pdb_text += new_pdb_line(-2, "P", "BOX", -2, box[0], 0, box[2])
-                pdb_text += new_pdb_line(-2, "P", "BOX", -2, 0, box[1], box[2])
-                pdb_text += new_pdb_line(-2, "P", "BOX", -2, box[0], box[1], box[2])
-
-                pdb_text += new_pdb_line(-2, "P", "PDB", -2, 0, 0, z)
-                pdb_text += new_pdb_line(-2, "P", "PDB", -2, box[0], 0, z)
-                pdb_text += new_pdb_line(-2, "P", "PDB", -2, 0, box[1], z)
-                pdb_text += new_pdb_line(-2, "P", "PDB", -2, box[0], box[1], z)
-
-                cutoff = box[0] * self.molecule.config.pypka_params["slice"]
-                pdb_text += new_pdb_line(-3, "P", "PDB", -3, cutoff, cutoff, z)
-                pdb_text += new_pdb_line(-3, "P", "PDB", -3, box[0] - cutoff, cutoff, z)
-                pdb_text += new_pdb_line(-3, "P", "PDB", -3, cutoff, box[1] - cutoff, z)
-                pdb_text += new_pdb_line(
-                    -3, "P", "PDB", -3, box[0] - cutoff, box[1] - cutoff, z
-                )
-                pdb_text += new_pdb_line(-4, "P", "PDB", -4, -cutoff, -cutoff, z)
-                pdb_text += new_pdb_line(
-                    -4, "P", "PDB", -4, box[0] + cutoff, -cutoff, z
-                )
-                pdb_text += new_pdb_line(
-                    -4, "P", "PDB", -4, -cutoff, box[1] + cutoff, z
-                )
-                pdb_text += new_pdb_line(
-                    -4, "P", "PDB", -4, box[0] + cutoff, box[1] + cutoff, z
-                )
-
-                f_new.write(pdb_text)
-            with open(
-                "P_{1}-{0}.crg".format(self.name, self.site.res_number), "w"
-            ) as f_new:
-                f_new.write(crg)
-            with open(
-                "P_{1}-{0}.siz".format(self.name, self.site.res_number), "w"
-            ) as f_new:
-                f_new.write(siz)
-
-        return delphimol, acent
+        pdb_text += new_pdb_line(-1, "P", "CNT", -1, *acent)
+        cutoff = box[0] * self.molecule.config.pypka_params["slice"]
+        for number, label, z, inset in (
+            (-2, "BOX", 0, 0),
+            (-2, "BOX", box[2], 0),
+            (-2, "PDB", acent[2], 0),
+            (-3, "PDB", acent[2], cutoff),
+            (-4, "PDB", acent[2], -cutoff),
+        ):
+            for y in (inset, box[1] - inset):
+                for x in (inset, box[0] - inset):
+                    pdb_text += new_pdb_line(number, "P", label, number, x, y, z)
+        filename = f"P_{self.site.molecule.chain}-{self.site.res_number}-{self.name}.pdb"
+        with open(filename, "w") as f_new:
+            f_new.write(pdb_text)
 
     def setDetailsFromTautomer(self, solver):
         """Set DelPhi parameters to run a calculation of a single site tautomer."""
@@ -429,7 +372,6 @@ class Tautomer(object):
                 box_y,
             ) = self.getCenteringDetails()
 
-        pdb_text = ""
         site_atom_position = -1
         charged_names = self.site.getChargedAtomNames()
         charged_atoms = []
@@ -454,19 +396,8 @@ class Tautomer(object):
                         p_atpos[site_atom_position], box_x, box_y
                     )
 
-                # p_chrgv4[site_atom_position] = round(p_chrgv4[site_atom_position], 3)
-                # p_rad3[site_atom_position] = round(p_rad3[site_atom_position], 3)
-
-                aID = int(site_atom_position)
-
-                aname, resname, chain, resnumb = self.read_atom_details(
-                    atinf, site_atom_position
-                )
-                x, y, z = self.read_atom_positions(p_atpos, site_atom_position)
-
-                pdb_text += new_pdb_line(
-                    aID, aname, resname, resnumb, x, y, z, chain=chain
-                )
+        if self.molecule.config.debug:
+            pdb_text = self._debug_model_atoms(atinf, p_atpos, site_atom_position + 1)
 
         delphimol.changeStructureSize(
             p_atpos, p_rad3, p_chrgv4, atinf, p_iatmed, natoms=self.natoms
@@ -483,6 +414,14 @@ class Tautomer(object):
                 f_new.write(pdb_text)
 
         return delphimol, acent
+
+    def _debug_model_atoms(self, atinf, positions, count):
+        lines = []
+        for i in range(count):
+            aname, resname, chain, resnumb = self.read_atom_details(atinf, i)
+            xyz = self.read_atom_positions(positions, i)
+            lines.append(new_pdb_line(i, aname, resname, resnumb, *xyz, chain=chain))
+        return "".join(lines)
 
     def add_pbc(self, x, y, z, box, radius, charge, inf):
         def pdb_y(y, cutoff_y, box, new_atoms, x_new, z_new, radius, charge, inf):
@@ -614,10 +553,6 @@ class Tautomer(object):
             p_rad3 = delphimol.get_rad3()
             p_chrgv4 = delphimol.get_chrgv4()
             atinf = delphimol.get_atinf()
-            # for atom_name, atom_id, atom_position in molecule.iterAtoms():
-            #    print (atinf[atom_position].value, p_chrgv4[atom_position], p_rad3[atom_position],
-            #           p_atpos[atom_position][0], p_atpos[atom_position][1],
-            #           p_atpos[atom_position][2])
 
         filename = "{0}_{1}.prm".format(self.name, self.site.res_number)
         logfile = "LOG_runDelPhi_{0}_{1}_{2}_wholeprotein".format(
@@ -672,7 +607,6 @@ class Tautomer(object):
 
         atom_name = None
         lookup_atoms_keys = self.molecule.config.delphi_params.lookup_atoms.keys()
-        # for atom_name, atom_id, atom_position in molecule.iterAtoms():
         for atom_position in range(delphimol.natoms):
             atom_id = None
             if atom_position in lookup_atoms_keys:

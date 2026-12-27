@@ -1,4 +1,5 @@
-from pypka.constants import TERMINAL_OFFSET, TITRABLETAUTOMERS
+from pypka.constants import TITRABLETAUTOMERS
+from pypka.site_id import terminal_key
 from pypka.tautomer import Tautomer
 from pypka.titsite import Titsite as Site
 
@@ -222,13 +223,13 @@ class Molecule:
             if site_name == "NTR":
                 resnum = int(site_number)
                 self.NTR += [resnum]
-                resnum += TERMINAL_OFFSET
+                resnum = terminal_key(resnum)
                 res_ntauts = 3
                 res_name = "NTR"
             elif site_name == "CTR":
                 resnum = int(site_number)
                 self.CTR += [resnum]
-                resnum += TERMINAL_OFFSET
+                resnum = terminal_key(resnum)
                 res_ntauts = 4
                 res_name = "CTR"
             else:
@@ -273,10 +274,11 @@ class Molecule:
         self.sites_order = []
 
     def correct_site_numb(self, numb):
-        if numb == "NTR":
-            numb = self.NTR + TERMINAL_OFFSET
-        elif numb == "CTR":
-            numb = self.CTR + TERMINAL_OFFSET
+        if numb in ("NTR", "CTR"):
+            matches = [key for key, site in self.sites.items() if site.res_name == numb]
+            if len(matches) != 1:
+                raise ValueError(f"Expected one {numb} in chain {self.chain!r}")
+            return matches[0]
         if isinstance(numb, str):
             try:
                 numb = int(numb)

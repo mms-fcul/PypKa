@@ -2,6 +2,7 @@ import logging
 import os
 import re
 from copy import deepcopy
+from dataclasses import dataclass
 from decimal import Decimal
 from math import ceil, isfinite
 from multiprocessing import get_all_start_methods, get_context
@@ -9,6 +10,7 @@ from pprint import pformat
 
 from psutil import cpu_count
 
+from pypka.clean.forcefield import FAMILIES
 from pypka.constants import (
     IGNORED_PARAMS,
     MANDATORY_PARAMS,
@@ -22,6 +24,16 @@ logger = logging.getLogger(__name__)
 
 
 SITE_PARAMETER = re.compile(r"(fixed_sites|sites)(?:_(\S))?")
+INPUT_PATHS = ("f_in", "f_crg", "f_siz", "load_mc_energies")
+OUTPUT_PATHS = (
+    "f_out",
+    "f_prot_out",
+    "f_all_prot_out",
+    "f_structure_out",
+    "coupled_sites_output",
+    "save_pdb",
+    "save_mc_energies",
+)
 
 
 def validate_sites(sites):
@@ -45,7 +57,28 @@ def validate_sites(sites):
         raise ValueError("Cannot mix automatic and explicit sites across chains")
 
 
-def validate_fixed_sites(fixed_sites, sites):  # noqa: C901
+def _fixed_chain(chain, states, active_sites):
+    active = {SiteID.from_legacy(chain, value) for value in active_sites}
+    normalized = {}
+    for key, state in states.items():
+        identifier = SiteID.from_legacy(chain, key)
+        if identifier.insertion_code:
+            raise ValueError(f"Unsupported insertion code in fixed_sites: {key!r}")
+        site = (
+            identifier.to_legacy() if identifier.terminal else identifier.residue_number
+        )
+        if identifier in active or site in normalized:
+            raise ValueError(f"Duplicate or conflicting fixed_sites entry {site!r}")
+        maximum = TITRABLETAUTOMERS.get(
+            identifier.terminal, max(TITRABLETAUTOMERS.values())
+        )
+        if type(state) is not int or not 0 <= state <= maximum:
+            raise ValueError(f"Invalid fixed_sites state {state!r} for site {site}")
+        normalized[site] = state
+    return normalized
+
+
+def validate_fixed_sites(fixed_sites, sites):
     """Normalize residue numbers without losing terminal N/C identifiers."""
     if fixed_sites is None:
         return {}
@@ -63,25 +96,7 @@ def validate_fixed_sites(fixed_sites, sites):  # noqa: C901
             continue
         if sites == "all" or any("all" in values for values in sites.values()):
             raise ValueError("fixed_sites requires explicit sites")
-        active = {SiteID.from_legacy(chain, value) for value in sites.get(chain, [])}
-        normalized[chain] = {}
-        for key, state in states.items():
-            identifier = SiteID.from_legacy(chain, key)
-            if identifier.insertion_code:
-                raise ValueError(f"Unsupported insertion code in fixed_sites: {key!r}")
-            site = (
-                identifier.to_legacy()
-                if identifier.terminal
-                else identifier.residue_number
-            )
-            if identifier in active or site in normalized[chain]:
-                raise ValueError(f"Duplicate or conflicting fixed_sites entry {site!r}")
-            maximum = TITRABLETAUTOMERS.get(
-                identifier.terminal, max(TITRABLETAUTOMERS.values())
-            )
-            if type(state) is not int or not 0 <= state <= maximum:
-                raise ValueError(f"Invalid fixed_sites state {state!r} for site {site}")
-            normalized[chain][site] = state
+        normalized[chain] = _fixed_chain(chain, states, sites.get(chain, []))
     if normalized:
         for chain in sites:
             normalized.setdefault(chain, {})
@@ -100,12 +115,21 @@ def default_mp_context():
     return context
 
 
+@dataclass(frozen=True)
+class Settings:
+    """Validated settings before workspace, geometry and solver adjustments."""
+
+    pypka_params: "PypKaConfig"
+    delphi_params: "DelPhiConfig"
+    mc_params: "MCConfig"
+
+
 class Config:
-    """Calculation-owned settings and serializable state shared by its models."""
+    """Calculation-owned effective parameters and mutable runtime state."""
 
     def __init__(self, parameters, sites, debug=False, mp_context=None):
         self.mp_context = default_mp_context() if mp_context is None else mp_context
-        self.pypka_params = PypKaConfig(sites)
+        self.pypka_params = PypKaConfig(deepcopy(sites))
         self.pypka_params["debug"] = debug
         self.delphi_params = DelPhiConfig()
         self.mc_params = MCConfig()
@@ -126,12 +150,20 @@ class Config:
         else:
             return None
 
-    def filter_params(self, parameters):  # noqa: C901
-        """Checks the validity of the input parameters
+    def filter_params(self, parameters):
+        names = self._canonicalize(parameters)
+        self._check_conflicts(parameters, names)
+        self._validate_required()
+        self._resolve_defaults(parameters)
+        # The replay payload is already detached from the caller and read-only.
+        payload = self.pypka_params.load_mc_energies_dict
+        self.settings = Settings(
+            deepcopy(self.pypka_params, {id(payload): payload}),
+            deepcopy(self.delphi_params),
+            deepcopy(self.mc_params),
+        )
 
-        Args:
-            parameters (dict): input parameters
-        """
+    def _canonicalize(self, parameters):
         strict = self.pypka_params.check_param_type(
             "strict", parameters.get("strict", False), bool
         )
@@ -141,33 +173,35 @@ class Config:
                 raise ValueError(f"Expected a parameter name, got {param_name!r}")
             if (
                 SITE_PARAMETER.fullmatch(param_name)
-                or param_name == "strict"
                 or param_name in IGNORED_PARAMS
+                or param_name == "strict"
             ):
                 continue
-            config_obj = self.getConfigObj(param_name)
             canonical = self.pypka_params.convert_param_name(param_name)
-            if config_obj and canonical in config_obj.input_type:
-                if canonical in seen:
-                    raise ValueError(
-                        f"Conflicting parameters {seen[canonical]} and {param_name}"
-                    )
-                seen[canonical] = param_name
-                if canonical == "box":
-                    param_value = self.pypka_params.parse_box(param_value)
-                config_obj[param_name] = param_value
-            else:
+            config_obj = self.getConfigObj(canonical)
+            if config_obj is None or canonical not in config_obj.input_type:
                 info = "{} is not a valid parameter.".format(param_name)
                 if strict:
                     raise ValueError(info)
                 logger.warning(info)
+                continue
+            if canonical in seen:
+                raise ValueError(
+                    f"Conflicting parameters {seen[canonical]} and {param_name}"
+                )
+            seen[canonical] = param_name
+            if canonical == "box":
+                param_value = self.pypka_params.parse_box(param_value)
+            config_obj[canonical] = param_value
+        return seen.keys()
 
-        if "pH" in parameters and {"pHmin", "pHmax"} & seen.keys():
+    @staticmethod
+    def _check_conflicts(parameters, seen):
+        if "pH" in parameters and {"pHmin", "pHmax"} & seen:
             raise ValueError("Cannot combine pH with pHmin or pHmax")
         if (
             "structure_output" in seen
-            and {"f_structure_out", "f_structure_out_pH", "ff_structure_out"}
-            & seen.keys()
+            and {"f_structure_out", "f_structure_out_pH", "ff_structure_out"} & seen
         ):
             raise ValueError("Conflicting structure_output parameters")
         if "load_mc_energies" in seen and "load_mc_energies_dict" in seen:
@@ -175,7 +209,7 @@ class Config:
                 "Cannot combine load_mc_energies and load_mc_energies_dict"
             )
 
-        # Check if mandatory parameters were defined
+    def _validate_required(self):
         for param_name in MANDATORY_PARAMS:
             config_obj = self.getConfigObj(param_name)
             if not (config_obj and config_obj[param_name] is not None):
@@ -185,6 +219,8 @@ class Config:
                 )
 
         validate_sites(self.pypka_params.sites)
+
+    def _resolve_defaults(self, parameters):
         self.pypka_params.set_structure_extension()
         self.pypka_params.set_ncpus()
         self.pypka_params.set_radii_charges_paths()
@@ -212,6 +248,22 @@ class Config:
 
         if "lipid_definition" in parameters:
             self.pypka_params.define_lipids(parameters["lipid_definition"])
+
+    def resolve_paths(self):
+        params = self.pypka_params
+        for key in INPUT_PATHS + OUTPUT_PATHS:
+            if params[key]:
+                params[key] = os.path.abspath(params[key])
+        params.validate_output_paths()
+
+    def resolve_geometry(self, detected_box):
+        params = self.pypka_params
+        if not params.box:
+            params.setBox(detected_box)
+        if self.delphi_params.pbc_dim == 2:
+            self.delphi_params.redefineScale(params.box)
+            return params.box
+        return None
 
 
 class ParametersDict:
@@ -418,7 +470,7 @@ class PypKaConfig(ParametersDict):
         # Parameters Validity
         self.input_special_conditions = {
             "temp": ">0",
-            "ffID": ("G54A7", "CHARMM36m", "AMBER14SB"),
+            "ffID": tuple(FAMILIES),
             "ffinput": ("GROMOS", "AMBER", "CHARMM"),
             "ff_structure_out": ("gromos_cph", "amber", "charmm"),
         }
@@ -480,29 +532,19 @@ class PypKaConfig(ParametersDict):
         return lengths
 
     def validate_output_paths(self):
-        sources = ("f_in", "f_crg", "f_siz", "load_mc_energies")
-        outputs = (
-            "f_out",
-            "f_prot_out",
-            "f_all_prot_out",
-            "f_structure_out",
-            "coupled_sites_output",
-            "save_pdb",
-            "save_mc_energies",
-        )
         paths = {}
-        for name in sources + outputs:
+        for name in INPUT_PATHS + OUTPUT_PATHS:
             if not self[name]:
                 continue
             path = os.path.realpath(self[name])
-            if name in outputs:
+            if name in OUTPUT_PATHS:
                 for other, previous in paths.items():
                     if path == previous or (
                         os.path.exists(path)
                         and os.path.exists(previous)
                         and os.path.samefile(path, previous)
                     ):
-                        kind = "input" if other in sources else "output"
+                        kind = "input" if other in INPUT_PATHS else "output"
                         raise ValueError(
                             f"{name} would overwrite {kind} {other}: {path}"
                         )
@@ -542,17 +584,9 @@ class PypKaConfig(ParametersDict):
         if not self["f_siz"]:
             self["f_siz"] = "{}/DataBaseT.siz".format(file_path)
 
-        ffID = self["ffID"].lower()
-        if "g54a7" in ffID:
-            self["ff_family"] = "GROMOS"
-        elif "charmm36m" in ffID:
-            self["ff_family"] = "CHARMM"
+        self["ff_family"] = FAMILIES[self.ffID]
+        if self.ff_family != "GROMOS":
             self["ser_thr_titration"] = False
-        elif "amber14sb" in ffID:
-            self["ff_family"] = "AMBER"
-            self["ser_thr_titration"] = False
-        else:
-            raise Exception("Forcefield {0} not supported".format(ffID))
 
         if not os.path.isfile(self["f_crg"]):
             raise Exception(
@@ -893,6 +927,8 @@ class MCConfig(ParametersDict):
 
 
 class ParallelConfig:
+    mc_diagnostics: dict[float, dict]
+
     def __init__(self):
         self.interactions_look = None
         self.all_sites = None

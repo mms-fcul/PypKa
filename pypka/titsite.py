@@ -1,4 +1,5 @@
-from pypka.constants import KBOLTZ, TERMINAL_OFFSET
+from pypka.constants import KBOLTZ
+from pypka.site_id import terminal_number
 from pypka.tautomer import Tautomer
 
 
@@ -182,7 +183,7 @@ class Titsite:
 
     def getResNumber(self, correct_icode=False):
         if self.res_name in ("NTR", "CTR"):
-            return self.res_number - TERMINAL_OFFSET
+            return terminal_number(self.res_number)
         elif correct_icode and self.res_number in self.molecule.icodes:
             origin_resnumb, icode = self.molecule.icodes[self.res_number]
             return "{0}{1}".format(origin_resnumb, icode)

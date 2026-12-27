@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from pypka.clean.forcefield import FAMILIES
 from pypka.clean.formats import new_pqr_line, normalize_records
 
 _TERMINAL_PATCHES = {"NTER", "CTER", "GLYP", "PROP"}
@@ -40,10 +41,9 @@ def normalize_structure(source, destination, report):
     return insertions
 
 
-def prepare_structure(source, output, family, optimize=True, report=None):  # noqa: C901
+def _repair_structure(source, report):
     # Import on demand: PB workers and saved-energy runs do not need PDB2PQR.
-    from pdb2pqr import debump, hydrogens, io
-    from pdb2pqr.forcefield import Forcefield
+    from pdb2pqr import io
     from pdb2pqr.main import drop_water, is_repairable, setup_molecule
 
     fixed = Path(source).with_suffix(".fixed.pdb")
@@ -63,6 +63,11 @@ def prepare_structure(source, output, family, optimize=True, report=None):  # no
             ]
         molecule.repair_heavy()
     molecule.update_ss_bridges()
+    return molecule, definition
+
+
+def _protonate(molecule, optimize):
+    from pdb2pqr import debump, hydrogens
 
     class BackboneDebump(debump.Debump):
         def debump_residue(self, residue, conflict_names):
@@ -92,10 +97,11 @@ def prepare_structure(source, output, family, optimize=True, report=None):  # no
     molecule.set_hip()
     molecule.set_states()
 
+
+def _apply_force_field(molecule, definition, family):
+    from pdb2pqr.forcefield import Forcefield
+
     # PDB2PQR does not ship GROMOS or our AMBER and CHARMM atom aliases.
-    family = family.upper()
-    if family not in ("GROMOS", "AMBER", "CHARMM"):
-        raise ValueError(f"Unsupported preparation force field: {family}")
     tables = Path(__file__).parent / "tables"
     ff = Forcefield(
         family, definition, tables / f"{family}.DAT", tables / f"{family}.names"
@@ -124,6 +130,16 @@ def prepare_structure(source, output, family, optimize=True, report=None):  # no
         ]
     if not atoms:
         raise ValueError(f"No atoms matched the {family} preparation tables")
+    return atoms
+
+
+def prepare_structure(source, output, family, optimize=True, report=None):
+    family = family.upper()
+    if family not in FAMILIES.values():
+        raise ValueError(f"Unsupported preparation force field: {family}")
+    molecule, definition = _repair_structure(source, report)
+    _protonate(molecule, optimize)
+    atoms = _apply_force_field(molecule, definition, family)
     with open(output, "w") as stream:
         for i, atom in enumerate(atoms, 1):
             stream.write(

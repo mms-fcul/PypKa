@@ -19,11 +19,7 @@ class _State:
 
 
 def _select_states(sites, ph, family):
-    protomers, conversions = {
-        "amber": (ff.AMBER_protomers, ff.gromos2amber),
-        "charmm": (ff.CHARMM_protomers, ff.gromos2charmm),
-        "gromos_cph": (ff.GROMOS_protomers, {}),
-    }[family]
+    protomers, conversions = ff.OUTPUT_STATES[family]
     remarks = [
         f"REMARK     PypKa assigned protonation states @ pH {ph}\n",
         "REMARK     Residue    Avg Prot   State Prob    Taut Prob\n",
@@ -64,10 +60,7 @@ def _select_states(sites, ph, family):
 
 def _restoration_atoms(molecules, states, family):
     """Separate missing hydrogens from entire chains outside the calculation."""
-    if family == "charmm":
-        sidechain, backbone = ff.CHARMM_Hs, ff.CHARMM_mainchain_Hs
-    else:
-        sidechain, backbone = ff.AMBER_Hs, ff.AMBER_mainchain_Hs
+    sidechain, backbone = ff.OUTPUT_HYDROGENS[family]
     hydrogens = defaultdict(list)
     leftovers = []
     with open("Hs.pqr") as source:

@@ -7,6 +7,16 @@ from typing import Mapping, Optional, Union
 from pypka.constants import TERMINAL_OFFSET
 
 
+def terminal_key(number: int) -> int:
+    """Encode a chain-local residue number after insertion mapping."""
+    return number + TERMINAL_OFFSET
+
+
+def terminal_number(key: int) -> int:
+    """Decode a known terminal key. Large side-chain numbers are not keys."""
+    return key - TERMINAL_OFFSET
+
+
 @dataclass(frozen=True)
 class SiteID:
     """A site in original PDB numbering, independent of internal offsets.
@@ -83,4 +93,4 @@ class SiteID:
             number = matches[0]
         elif icodes and number in icodes:
             raise ValueError(f"Residue number collides with an insertion key: {self}")
-        return number + TERMINAL_OFFSET if self.terminal else number
+        return terminal_key(number) if self.terminal else number

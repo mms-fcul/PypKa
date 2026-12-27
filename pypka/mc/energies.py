@@ -7,9 +7,9 @@ from pathlib import Path
 import numpy as np
 
 from pypka import __version__
-from pypka.constants import TERMINAL_OFFSET, TITRABLETAUTOMERS
+from pypka.constants import TITRABLETAUTOMERS
 from pypka.molecule import Molecule
-from pypka.site_id import SiteID
+from pypka.site_id import SiteID, terminal_number
 
 VERSION = 1
 ARRAYS = (
@@ -124,7 +124,7 @@ def _restore_identity(molecule, record, versioned):
     if number in molecule.sites:
         raise ValueError(f"Duplicate saved MC site {molecule.chain}:{number}")
     terminal = name if name in ("NTR", "CTR") else None
-    key = number - TERMINAL_OFFSET if terminal else number
+    key = terminal_number(number) if terminal else number
     if terminal:
         getattr(molecule, terminal).append(key)
     if versioned:

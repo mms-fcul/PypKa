@@ -5,7 +5,6 @@ from pypka.constants import (
     RNA_RESIDUES,
     PDB_RNA_RESIDUES,
     IONS,
-    TERMINAL_OFFSET,
     TITRABLETAUTOMERS,
 )
 
@@ -15,137 +14,81 @@ from pypka.clean.formats import (
     read_pdb_line,
 )
 from pypka.clean.hydrogens import add_tautomers
+from pypka.clean.forcefield import input_residue, preparation_residue
 from pypka.clean.sites import identify_cter
 from pypka.clean.prepare import prepare_structure
+from pypka.site_id import SiteID, terminal_key
 import logging
 
 logger = logging.getLogger(__name__)
 
 
-def inputPDBCheck(config, filename, sites, clean_pdb):  # noqa: C901
-    """
-    Returns: chains_length, chains_res
-    """
-    if filename[-3:] in ("pdb", "pqr"):
-        filetype = "pdb"
-    elif filename[-3:] == "gro":
-        filetype = "gro"
-    else:
-        raise Exception("Input file must be either a pdb or a gro.")
-
-    chains_length = {}
-    chains_res = {chain: {} for chain in sites.keys()}
-    chains = []
-    with open(filename) as f:
-        last_chain = ""
-        chain_length = 0
-
-        nline = 0
-        maxnlines = 0
-        for line in f:
-            nline += 1
-            atom_line = False
-            if filetype == "pdb":
+def _input_atoms(filename):
+    with open(filename) as stream:
+        if filename.endswith((".pdb", ".pqr")):
+            for line in stream:
                 if line.startswith("ATOM "):
-                    atom_line = True
-                    chain_length += 1
-                    (aname, anumb, resname, chain, resnumb, x, y, z) = read_pdb_line(
-                        line
-                    )
-                    if chain not in chains:
-                        chains.append(chain)
+                    _, _, name, chain, number, *_ = read_pdb_line(line)
+                    yield chain, number, name
+        elif filename.endswith(".gro"):
+            next(stream)
+            count = int(next(stream))
+            for _ in range(count):
+                _, _, name, number, *_ = read_gro_line(next(stream))
+                yield "A", number, name
+        else:
+            raise ValueError("Input file must be either a pdb or a gro.")
 
-            elif filetype == "gro":
-                if nline > 2 and nline < maxnlines:
-                    (aname, anumb, resname, resnumb, x, y, z) = read_gro_line(line)
-                    chain = "A"
-                    atom_line = True
-                elif nline == 2:
-                    natoms = int(line.strip())
-                    maxnlines = natoms + 3
 
-            if atom_line:
-                if chain_length == 1:
-                    last_chain = chain
-
-                if chain != last_chain and chain_length != 1:
-                    chains_length[last_chain] = chain_length
-                    # chains_res[chain] = done[chain]
-                    chain_length = 0
-                    last_chain = chain
-
-                if (
-                    chain in sites
-                    and resnumb not in chains_res[chain]
-                    and str(resnumb) in sites[chain]
-                ):
-                    if (
-                        config.pypka_params["ffinput"] == "CHARMM"
-                        and resname in ("HSD", "HSE", "HSP")
-                    ) or (
-                        config.pypka_params["ffinput"] == "AMBER"
-                        and resname in ("HID", "HIE", "HIP")
-                    ):
-                        resname = "HIS"
-                    chains_res[chain][resnumb] = resname
-
-    chains_length[last_chain] = chain_length
-    # chains_res[chain] = done[chain]
-
-    # tmp_chains_res is an ugly hack so that test cases hold
-    # TODO: remove tmp_chains_res and update tests
-    tmp_chains_res = {}
-    for chain in sites.keys():
-        if chain not in chains:
+def inputPDBCheck(config, filename, sites, clean_pdb):
+    """Match explicit selectors while keeping termini before side chains."""
+    chains_length = {}
+    chains_res = {chain: {} for chain in sites}
+    for chain, number, name in _input_atoms(filename):
+        chains_length[chain] = chains_length.get(chain, 0) + 1
+        # Explicit side-chain selection must not bind to a preceding terminal patch.
+        if name in ("NTR", "CTR"):
             continue
+        if (
+            chain in sites
+            and number not in chains_res[chain]
+            and str(number) in sites[chain]
+        ):
+            chains_res[chain][number] = input_residue(name, config.pypka_params.ffinput)
 
-        tmp_chains_res[chain] = {}
-        for site in sites[chain]:
-            if site[-1] == "C":
-                resnumb = site[:-1]
-                tmp_chains_res[chain][resnumb] = "CTR"
-            elif site[-1] == "N":
-                resnumb = site[:-1]
-                tmp_chains_res[chain][resnumb] = "NTR"
-        chains_res[chain] = {**tmp_chains_res[chain], **chains_res[chain]}
-
-    skipped_sites = {}
-    for chain, resnumbs in sites.items():
-        if chain not in chains_res:
-            skipped_sites[chain] = resnumbs
-            continue
-        for resnumb in resnumbs:
-            if resnumb[-1] in "NC":
-                termini = "NTR" if resnumb[-1] == "N" else "CTR"
-                resnumb = resnumb[:-1]
-                if (
-                    resnumb not in chains_res[chain]
-                    or chains_res[chain][resnumb] != termini
-                ):
-                    print(
-                        "{1} in chain '{0}' not found or not titratable.".format(
-                            chain, termini
-                        )
-                    )
-            else:
-                resnumb = int(resnumb)
-                if resnumb not in chains_res[chain].keys():
-                    print(
-                        "Residue #{1} in chain '{0}' not found or not titratable.".format(
-                            chain, resnumb
-                        )
-                    )
-
-    nsites = sum([len(res) for res in chains_res.values()])
-    if not nsites:
-        raise Exception(
+    _add_requested_termini(sites, chains_length, chains_res)
+    if not any(chains_res.values()):
+        raise ValueError(
             "No titrable residues found. Please check the residue number and chain."
         )
-
     return chains_length, chains_res
 
 
-def cleanPDB(  # noqa: C901
+def _add_requested_termini(sites, chains, chains_res):
+    for chain, selectors in sites.items():
+        identities = [SiteID.from_legacy(chain, value) for value in selectors]
+        if chain in chains:
+            # String keys keep termini distinct from integer side-chain numbers.
+            termini = {
+                str(site.residue_number): site.terminal
+                for site in identities
+                if site.terminal
+            }
+            chains_res[chain] = {**termini, **chains_res[chain]}
+        for site in identities:
+            number = site.residue_number
+            if site.terminal:
+                if chains_res[chain].get(str(number)) != site.terminal:
+                    print(
+                        f"{site.terminal} in chain '{chain}' not found or not titratable."
+                    )
+            elif number not in chains_res[chain]:
+                print(
+                    f"Residue #{number} in chain '{chain}' not found or not titratable."
+                )
+
+
+def cleanPDB(
     config,
     pdb_filename,
     final_pdb,
@@ -173,27 +116,9 @@ def cleanPDB(  # noqa: C901
         report=report,
     )
 
-    for chain, numbers in cys_bridges.items():
-        if chain in molecules:
-            molecules[chain].saveCYSBridges(numbers)
-            for number in numbers:
-                chains_res[chain].pop(number, None)
-
+    _remove_bridges(molecules, chains_res, cys_bridges)
     if automatic_sites:
-        old_ctrs = {chain: [] for chain in chains_res}
-        for chain in chains_res:
-            for resnumb, resname in chains_res[chain].items():
-                if isinstance(resnumb, str) and resname == "CTR":
-                    old_ctrs[chain] += [int(resnumb)]
-
-        new_ctrs = identify_cter(inputpqr, old_ctrs)
-
-        for chain, resnumbs in new_ctrs.items():
-            for resnumb in resnumbs:
-                chains_res[chain][str(resnumb)] = "CTR"
-                molecules[chain].CTR += [resnumb]
-                sID = molecules[chain].addSite(resnumb + TERMINAL_OFFSET)
-                molecules[chain].addTautomers(sID, TITRABLETAUTOMERS["CTR"], "CTR")
+        _add_repaired_termini(inputpqr, molecules, chains_res)
 
     if config.pypka_params["f_structure_out"]:
         hs_pdb = "Hs.pqr"
@@ -229,14 +154,38 @@ def cleanPDB(  # noqa: C901
     return chains_res
 
 
-def remove_membrane_n_rna(config, pdbfile, outfile):  # noqa: C901
+def _remove_bridges(molecules, residues, bridges):
+    for chain, numbers in bridges.items():
+        if chain in molecules:
+            molecules[chain].saveCYSBridges(numbers)
+            for number in numbers:
+                residues[chain].pop(number, None)
+
+
+def _add_repaired_termini(source, molecules, residues):
+    known = {
+        chain: {
+            int(n) for n, name in names.items() if isinstance(n, str) and name == "CTR"
+        }
+        for chain, names in residues.items()
+    }
+    for chain, numbers in identify_cter(source, known).items():
+        molecule = molecules[chain]
+        for number in numbers:
+            residues[chain][str(number)] = "CTR"
+            molecule.CTR.append(number)
+            site = molecule.addSite(terminal_key(number))
+            molecule.addTautomers(site, TITRABLETAUTOMERS["CTR"], "CTR")
+
+
+def remove_membrane_n_rna(config, pdbfile, outfile):
     protein_lines = ""
     to_remove = LIPID_RESIDUES + list(config.pypka_params.LIPIDS.values())
 
     with open(pdbfile) as f:
         for line in f:
             if line.startswith("ATOM"):
-                (aname, anumb, resname, chain, resnumb, x, y, z) = read_pdb_line(line)
+                aname, anumb, resname, chain, resnumb, x, y, z = read_pdb_line(line)
 
                 insertion_code = line[26].strip()
                 if insertion_code:
@@ -244,13 +193,7 @@ def remove_membrane_n_rna(config, pdbfile, outfile):  # noqa: C901
                 if aname[0] == "H" and config.pypka_params["remove_hs"]:
                     continue
 
-                if config.pypka_params["ffinput"] == "CHARMM":
-                    if resname in ("HSD", "HSE"):
-                        resname = "HSP"
-
-                if config.pypka_params["ffinput"] == "AMBER":
-                    if resname in ("HID", "HIE"):
-                        resname = "HIP"
+                resname = preparation_residue(resname, config.pypka_params.ffinput)
 
                 if resname not in to_remove:
                     if resname in PDB_RNA_RESIDUES:
@@ -264,14 +207,6 @@ def remove_membrane_n_rna(config, pdbfile, outfile):  # noqa: C901
 
     with open(outfile, "w") as f_new:
         f_new.write(protein_lines)
-
-    # rna_fname = None
-    # if rna_lines:
-    #    rna_fname = "tmp_rna.pdb"
-    #    with open(rna_fname, "w") as f_new:
-    #        f_new.write(rna_lines)
-
-    return  # rna_fname
 
 
 def pqr2pdb(line, counter):
@@ -288,7 +223,7 @@ def pqr2pdb(line, counter):
     )
 
 
-def write_final_pdb(config, pdb_filename, outputpqr, final_pdb, rna_inputpqr):  # noqa: C901
+def write_final_pdb(config, pdb_filename, outputpqr, final_pdb, rna_inputpqr):
     with open(pdb_filename) as f:
         box = None
         for line in f:
@@ -316,13 +251,8 @@ def write_final_pdb(config, pdb_filename, outputpqr, final_pdb, rna_inputpqr):  
                         new_pdb_text += next_pdb_line
         fnew.write(new_pdb_text)
 
-    keep_membrane = False
-    keep_ions = False
-    if config.delphi_params["pbc_dim"] == 2:
-        keep_membrane = True
-
-    if config.pypka_params["keep_ions"]:
-        keep_ions = True
+    keep_membrane = config.delphi_params.pbc_dim == 2
+    keep_ions = config.pypka_params.keep_ions
     if keep_ions or keep_membrane:
         add_non_protein(
             config,

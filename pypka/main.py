@@ -1,30 +1,19 @@
 import logging
 import os
 from contextlib import contextmanager, nullcontext
-from copy import deepcopy
 from itertools import combinations
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 from threading import Lock
-from pypka.clean.formats import gro2pdb, get_chains_from_file
+from pypka.clean.formats import get_chains_from_file
 from pypka.clean.sites import identify_tit_sites
 
-from pypka.clean.checksites import (
-    check_sites_integrity,
-    make_delphi_inputfile,
-    fix_fixed_sites,
-)
-from pypka.clean.cleaning import cleanPDB, inputPDBCheck
+from pypka.clean import pipeline
 from pypka.clean.pdb_out import write_output_structure
 from pypka.clean.prepare import normalize_structure
 from pypka.concurrency import create_solver, run_pb, run_interactions
 from pypka.config import Config, validate_fixed_sites
-from pypka.constants import (
-    KBOLTZ,
-    TITRABLETAUTOMERS,
-    TERMINAL_OFFSET,
-)
-from pypka.molecule import Molecule
+from pypka.constants import KBOLTZ
 from pypka.manifest import snapshot_inputs
 from pypka.pb_backends import get_backend
 from pypka.site_id import SiteID
@@ -37,29 +26,10 @@ logger = logging.getLogger(__name__)
 
 
 @contextmanager
-def _workspace(params, debug):
+def _workspace(config):
     # DelPhi creates files relative to the process directory.
-    inputs = ("f_in", "f_crg", "f_siz", "load_mc_energies")
-    outputs = (
-        "f_out",
-        "f_prot_out",
-        "f_all_prot_out",
-        "f_structure_out",
-        "coupled_sites_output",
-        "save_pdb",
-        "save_mc_energies",
-    )
-    for key in inputs + outputs:
-        if params[key]:
-            params[key] = os.path.abspath(params[key])
-    sources = [params[k] for k in inputs if params[k] and os.path.exists(params[k])]
-    for key in outputs:
-        path = params[key]
-        if not path or not os.path.exists(path):
-            continue
-        if any(os.path.samefile(path, source) for source in sources):
-            raise ValueError(f"{key} would overwrite input {path}")
-
+    config.resolve_paths()
+    debug = config.debug
     original = os.getcwd()
     if debug:
         directory = nullcontext(mkdtemp(prefix="pypka-", dir=original))
@@ -115,12 +85,10 @@ class Titration:
         self.isoelectric_point_limit = None
 
         with _calculation_lock:
-            sites = deepcopy(sites)
             self.config = Config(parameters, sites, debug, mp_context)
+            sites = self.config.pypka_params.sites
             fixed_sites = validate_fixed_sites(fixed_sites, sites)
-            if fixed_sites:
-                sites = {chain: list(values) for chain, values in sites.items()}
-            with _workspace(self.config.pypka_params, self.config.debug):
+            with _workspace(self.config):
                 if (
                     self.config.pypka_params["load_mc_energies"]
                     or self.config.pypka_params["load_mc_energies_dict"]
@@ -177,184 +145,21 @@ class Titration:
             )
         self.run_mc()
 
-    def preprocessing(self, sites, fixed_sites):  # noqa: C901
+    def preprocessing(self, sites, fixed_sites):
         self._manifest_inputs = snapshot_inputs(self.config, fixed_sites)
-
-        def create_tit_sites(fname, chains_res):
-            for _, molecule in self.molecules.items():
-                molecule.deleteAllSites()
-            check_sites_integrity(self.config, fname, self.molecules, chains_res)
-
-        requested = deepcopy(sites)
-        if fixed_sites:
-            for chain, fixed_sites_info in fixed_sites.items():
-                if chain not in sites:
-                    sites[chain] = []
-                for sitenumb in fixed_sites_info.keys():
-                    sites[chain].append(sitenumb)
-
-        f_in = "input.pdb"
-        if self.config.pypka_params.f_in_extension in ("cif", "mmcif"):
-            from pypka.clean.mmcif import convert_mmcif
-
-            convert_mmcif(self.config.pypka_params.f_in, "converted.pdb")
-            self.config.pypka_params.redefine_f_in("converted.pdb")
-        if self.config.pypka_params["f_in_extension"] == "gro":
-            groname = self.config.pypka_params["f_in"]
-            box = gro2pdb(groname, "converted.pdb")
-            self.config.pypka_params.setBox(box)
-            self.config.pypka_params.redefine_f_in("converted.pdb")
-
-        self.preprocessing_report = {"requested": requested, "repaired_atoms": []}
-        renumbered = normalize_structure(
-            self.config.pypka_params.f_in, f_in, self.preprocessing_report
-        )
-        self.preprocessing_report["insertions"] = renumbered
-
-        if self.config.pypka_params["f_in_extension"] != "pdb":
-            f_format = self.config.pypka_params["f_in_extension"]
-            raise Exception(
-                "{0} file format is not currently supported".format(f_format)
-            )
-        automatic_sites = self.create_molecule(sites, renumbered)
-
-        # f_in = self.config.pypka_params["f_in"]
-        if not automatic_sites:
-            # Reading .st files
-            # If the titrable residues are defined
-            clean_pdb = self.config.pypka_params["clean_pdb"]
-            _, chains_res = inputPDBCheck(self.config, f_in, sites, clean_pdb)
-            for chain, molecule in self.molecules.items():
-                molecule.loadSites(chains_res[chain])
-
-        else:
-            # If the titrable residues are not defined
-            chains_res = identify_tit_sites(
-                f_in,
-                self.molecules.keys(),
-                nomenclature=self.config.pypka_params["ffinput"],
-                add_ser_thr=self.config.pypka_params["ser_thr_titration"],
-            )
-            self.assign_residues_to_molecule(chains_res)
-
-        candidates = {SiteID.from_site(site) for site in self}
-        if self.config.pypka_params["clean_pdb"]:
-            # Creates a .pdb input for DelPhi
-            # where residues are in their standard state
-            f_out = "TMP.pdb"
-            chains_res = cleanPDB(
-                self.config,
-                f_in,
-                f_out,
-                self.molecules,
-                chains_res,
-                automatic_sites,
-                report=self.preprocessing_report,
-            )
-            if not self.config.debug and os.path.isfile(f_in):
-                os.remove(f_in)
-            f_in = f_out
-
-        create_tit_sites(f_in, chains_res)
-
-        f_out = "delphi_in_stmod.pdb"
-        self.sequence = make_delphi_inputfile(
-            self.config, f_in, f_out, self.molecules, fixed_sites
-        )
-
-        if fixed_sites:
-            fix_fixed_sites(self.molecules, fixed_sites, f_out)
-
-        accepted = [SiteID.from_site(site) for site in self]
-        bridges = {
-            SiteID(m.chain, *m.icodes.get(number, (number, "")))
-            for m in self.molecules.values()
-            for number in m.getCYS_bridges()
-        }
-        excluded = []
-        for site in sorted(candidates.difference(accepted), key=str):
-            if site in bridges:
-                reason = "disulfide"
-            elif site.to_internal(renumbered.get(site.chain)) in fixed_sites.get(
-                site.chain, {}
-            ):
-                reason = "fixed"
-            else:
-                reason = "failed integrity check"
-            excluded.append((site, reason))
-        if not automatic_sites:
-            for chain, selectors in requested.items():
-                for selector in selectors:
-                    site = SiteID.from_legacy(chain, selector)
-                    if site not in candidates and site not in accepted:
-                        excluded.append((site, "not found"))
-        self.preprocessing_report.update(
-            accepted=accepted,
-            disulfides=sorted(bridges, key=str),
-            excluded=excluded,
-        )
-
-        if not self.config.debug and os.path.isfile(f_in):
-            os.remove(f_in)
+        prepared = pipeline.prepare(self.config, sites, fixed_sites)
+        self.molecules = prepared.molecules
+        self.sequence = prepared.sequence
+        self._solver_input = prepared.solver_input
+        self.preprocessing_report = prepared.report
 
     def create_molecule(self, sites, renumbered):
-        # Creating instance of TitratingMolecule
-        automatic_sites = False
-        if sites == "all":
-            f_in = self.config.pypka_params["f_in"]
-            chains = get_chains_from_file(f_in)
-            sites = {chain: ["all"] for chain in chains}
-
-        for chain, site_list in sites.items():
-            if list(site_list) == ["all"]:
-                site_list = "all"
-            else:
-                selectors = [SiteID.from_legacy(chain, site) for site in site_list]
-                keys = [site.to_internal(renumbered.get(chain)) for site in selectors]
-                if len(set(keys)) != len(keys):
-                    raise ValueError(f"Colliding site numbers in chain {chain!r}")
-                site_list = [
-                    (
-                        str(key - TERMINAL_OFFSET) + site.terminal[0]
-                        if site.terminal
-                        else str(key)
-                    )
-                    for site, key in zip(selectors, keys)
-                ]
-                sites[chain] = site_list
-            renumbered_chain = renumbered[chain] if chain in renumbered.keys() else {}
-            self.molecules[chain] = Molecule(
-                chain, site_list, renumbered_chain, self.config
-            )
-            if site_list == "all":
-                automatic_sites = True
-        return automatic_sites
+        return pipeline.create_molecules(
+            self.config, self.molecules, sites, renumbered, self.config.pypka_params.f_in
+        )
 
     def assign_residues_to_molecule(self, chains_res):
-        if not chains_res:
-            f_in = self.config.pypka_params["f_in"]
-            raise Exception("Not one titrable residue was found in {}".format(f_in))
-
-        for chain, residues in chains_res.items():
-            molecule = self.molecules[chain]
-            for resnumb, resname in residues.items():
-                if resname in ("NTR", "CTR"):
-                    resnumb = int(resnumb)
-                    if resname == "NTR":
-                        molecule.NTR += [resnumb]
-                    elif resname == "CTR":
-                        molecule.CTR += [resnumb]
-                    resnumb += TERMINAL_OFFSET
-
-                sID = molecule.addSite(resnumb)
-                ntautomers = TITRABLETAUTOMERS[resname]
-                molecule.addTautomers(sID, ntautomers, resname)
-
-        for molecule in self.molecules.values():
-            # Adding the reference tautomer to each site
-            molecule.addReferenceTautomers()
-            # Assigning a charge set to each tautomer
-            molecule.addTautomersChargeSets()
+        pipeline.assign_residues(self.molecules, chains_res, self.config.pypka_params.f_in)
 
     def get_total_atoms(self):
         return sum(molecule.getNAtoms() for molecule in self.molecules.values())
@@ -364,8 +169,6 @@ class Titration:
         for chain, molecule in self.molecules.items():
             chain_sites = molecule.getSitesOrdered()
             if get_list:
-                # if isinstance(chain_sites, dict):
-                #    chain_sites = chain_sites.values()
                 sites += chain_sites
             else:
                 sites[chain] = chain_sites
@@ -382,9 +185,7 @@ class Titration:
         return sum(len(sites) for sites in self.get_all_sites().values())
 
     def processDelPhiParams(self):
-        pdb_file = "delphi_in_stmod.pdb"
-        self._solver = create_solver(self.config, pdb_file)
-        self._solver_input = Path(pdb_file).read_bytes()
+        self._solver = create_solver(self.config, pipeline.SOLVER_INPUT)
         site_centers = [site.getCenter() for site in self.get_all_sites(get_list=True)]
         get_backend(self.config).adapt_grid(self._solver, site_centers)
 
@@ -394,7 +195,7 @@ class Titration:
             Path(self.config.pypka_params.save_pdb).write_bytes(self._solver_input)
 
         if not self.config.debug:
-            os.remove("delphi_in_stmod.pdb")
+            os.remove(pipeline.SOLVER_INPUT)
 
         lookup_atoms = {}
         for molecule in self.molecules.values():
@@ -532,7 +333,7 @@ class Titration:
 
     def DelPhiLaunch(self):
         """Resume a preprocessed calculation in a fresh scratch directory."""
-        with _calculation_lock, _workspace(self.config.pypka_params, self.config.debug):
+        with _calculation_lock, _workspace(self.config):
             self._launch_pb()
 
     def _launch_pb(self):
