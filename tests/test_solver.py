@@ -239,9 +239,9 @@ def test_ngpb_lite_degenerate_mesh_is_an_error(tmp_path, monkeypatch):
     backend.get_options = lambda acent, pqr_name, radii: None
     backend.ngpb = SimpleNamespace(
         prepare=lambda **kwargs: SimpleNamespace(
-            solve=lambda charges: SimpleNamespace(
-                polarization_energy=0.0, num_quadrants=1
-            )
+            solve_many=lambda charge_sets: [
+                SimpleNamespace(polarization_energy=0.0, num_quadrants=1)
+            ]
         )
     )
 
@@ -268,15 +268,20 @@ def test_ngpb_lite_prepares_each_geometry_once(tmp_path, monkeypatch):
         def reload(self, options):
             self.reloads += 1
 
-        def solve(self, charges):
-            self.charges.append(list(charges))
-            phi = self.workdir / "phi_on_atoms.txt"
-            phi.write_text("       1   0.000   0.000   0.000  2.5\n")
-            return SimpleNamespace(
-                polarization_energy=-1.0,
-                num_quadrants=10000,
-                output_files={"phi_on_atoms": phi},
-            )
+        def solve_many(self, charge_sets):
+            self.charges.append(charge_sets)
+            results = []
+            for i, (charge,) in enumerate(charge_sets):
+                phi = self.workdir / f"phi_{i}.txt"
+                phi.write_text(f"       1   0.000   0.000   0.000  {2 * charge}\n")
+                results.append(
+                    SimpleNamespace(
+                        polarization_energy=-charge,
+                        num_quadrants=10000,
+                        output_files={"phi_on_atoms": phi},
+                    )
+                )
+            return results
 
         def close(self):
             self.closed = True
@@ -292,18 +297,26 @@ def test_ngpb_lite_prepares_each_geometry_once(tmp_path, monkeypatch):
     backend.get_options = lambda acent, pqr_name, radii: acent
     backend.ngpb = SimpleNamespace(prepare=System)
 
-    for x, charge, charged in (
-        (0.0, 1.0, [0]),
-        (0.0, -0.5, [0]),
-        (0.0, 0.0, []),
-        (3.0, -0.5, [0]),
+    site = [{0: 1.0}, {0: -0.5}, {0: 1.0}]
+    for x, charge, charged, charge_sets in (
+        (0.0, 1.0, [0], site),
+        (0.0, -0.5, [0], site),
+        (0.0, 0.25, [0], site[:1]),
+        (0.0, 0.0, [], []),
+        (3.0, -0.5, [0], []),
     ):
         molecule.p_atpos[0][0] = x
         molecule.charged_atoms = charged
+        molecule.charge_sets = charge_sets
         molecule.p_chrgv4[0] = charge
-        assert backend.solve(molecule, [0, 0, 0], "x.prm", "LOG_x") == (-1.0, [2.5])
+        result = backend.solve(molecule, [0, 0, 0], "x.prm", "LOG_x")
+        assert result == (-charge, [2 * charge])
 
-    assert [system.charges for system in systems] == [[[1.0], [-0.5], [0.0]], [[-0.5]]]
+    # the tautomers of a site are solved together, and only once
+    assert [system.charges for system in systems] == [
+        [[(1.0,), (-0.5,)], [(0.25,), (1.0,)], [(0.0,)]],
+        [[(-0.5,)]],
+    ]
     assert [system.reloads for system in systems] == [1, 0]
     assert [system.closed for system in systems] == [True, False]
     backend.close()
@@ -393,6 +406,9 @@ def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch, mesh)
         # the last ones are those of another site, with another mesh
         site = [0] if charges == tautomers[-1] else list(range(len(atoms)))
         molecule.charged_atoms = site
+        molecule.charge_sets = [
+            dict(enumerate(q)) for q in tautomers[:-1] if len(site) > 1
+        ]
         molecule.p_chrgv4[:] = charges
         return backend.solve(molecule, [0.5 * len(site), 0, 0], "x.prm", "LOG_x")
 
@@ -406,6 +422,9 @@ def test_ngpb_lite_reused_system_matches_fresh_ones(tmp_path, monkeypatch, mesh)
     backend.close()
     assert prepare.call_count == 5
 
-    assert reused == fresh
+    # the potentials are written with a few digits
+    for (energy, potential), (ref_energy, ref_potential) in zip(reused, fresh):
+        assert energy == pytest.approx(ref_energy, rel=1e-5)
+        assert potential == pytest.approx(ref_potential, rel=1e-4, abs=1e-3)
     assert len({energy for energy, _ in fresh}) == 4
     assert all(any(potential) for _, potential in fresh)

@@ -8,7 +8,9 @@ class PBBackend:
     The molecule object exposes the number of atoms ``natoms``, the arrays
     ``p_atpos`` (x, y, z), ``p_rad3``, ``p_chrgv4``, ``atinf`` and ``p_iatmed``,
     the ``get_*`` accessors of these arrays and ``changeStructureSize``. PypKa sets
-    ``charged_atoms`` to the indexes of the atoms charged in any tautomer of the site.
+    ``charged_atoms`` to the indexes of the atoms charged in any tautomer of the site and
+    ``charge_sets`` to the charges by atom index of the tautomers that are solved next,
+    including the current one, for the backends that can solve them together.
     """
 
     name: str
