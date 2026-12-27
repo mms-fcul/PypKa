@@ -1,3 +1,4 @@
+! values from mms-fcul/CpHMD-container 171b053, extended
 !crg file
 !aminoacids from charmm36m
 atom__resnumbc_charge_
@@ -32,10 +33,10 @@ atom__resnumbc_charge_
   CA  NTR       0.210
   HA  NTR       0.100
    C  CT0       0.720
- OT1  CT0      -0.610
+ OT1  CT0      -0.550
 HT11  CT0       0.440
 HT12  CT0       0.000
- OT2  CT0      -0.550
+ OT2  CT0      -0.610
 HT21  CT0       0.000
 HT22  CT0       0.000
    C  CT1       0.720
@@ -46,10 +47,10 @@ HT12  CT1       0.000
 HT21  CT1       0.440
 HT22  CT1       0.000
    C  CT2       0.720
- OT1  CT2      -0.610
+ OT1  CT2      -0.550
 HT11  CT2       0.000
 HT12  CT2       0.440
- OT2  CT2      -0.550
+ OT2  CT2      -0.610
 HT21  CT2       0.000
 HT22  CT2       0.000
    C  CT3       0.720
@@ -143,10 +144,10 @@ HD22  AS0       0.000
  HB1  AS1       0.090
  HB2  AS1       0.090
   CG  AS1       0.750
- OD1  AS1      -0.550
+ OD1  AS1      -0.610
 HD11  AS1       0.000
 HD12  AS1       0.000
- OD2  AS1      -0.610
+ OD2  AS1      -0.550
 HD21  AS1       0.440
 HD22  AS1       0.000
    C  AS1       0.510
@@ -175,10 +176,10 @@ HD22  AS2       0.000
  HB1  AS3       0.090
  HB2  AS3       0.090
   CG  AS3       0.750
- OD1  AS3      -0.550
+ OD1  AS3      -0.610
 HD11  AS3       0.000
 HD12  AS3       0.000
- OD2  AS3      -0.610
+ OD2  AS3      -0.550
 HD21  AS3       0.000
 HD22  AS3       0.440
    C  AS3       0.510
@@ -331,10 +332,10 @@ HE22  GL0       0.000
  HG1  GL1       0.090
  HG2  GL1       0.090
   CD  GL1       0.750
- OE1  GL1      -0.550
+ OE1  GL1      -0.610
 HE11  GL1       0.000
 HE12  GL1       0.000
- OE2  GL1      -0.610
+ OE2  GL1      -0.550
 HE21  GL1       0.440
 HE22  GL1       0.000
    C  GL1       0.510
@@ -369,10 +370,10 @@ HE22  GL2       0.000
  HG1  GL3       0.090
  HG2  GL3       0.090
   CD  GL3       0.750
- OE1  GL3      -0.550
+ OE1  GL3      -0.610
 HE11  GL3       0.000
 HE12  GL3       0.000
- OE2  GL3      -0.610
+ OE2  GL3      -0.550
 HE21  GL3       0.000
 HE22  GL3       0.440
    C  GL3       0.510
@@ -1153,3 +1154,275 @@ HQ23  2MR       0.090
  HE3  FME       0.090
    C  FME       0.510
    O  FME      -0.510
+   N  POP      -0.600
+ C12  POP      -0.100
+H12A  POP       0.250
+H12B  POP       0.250
+ C13  POP      -0.350
+H13A  POP       0.250
+H13B  POP       0.250
+H13C  POP       0.250
+ C14  POP      -0.350
+H14A  POP       0.250
+H14B  POP       0.250
+H14C  POP       0.250
+ C15  POP      -0.350
+H15A  POP       0.250
+H15B  POP       0.250
+H15C  POP       0.250
+ C11  POP      -0.080
+H11A  POP       0.090
+H11B  POP       0.090
+   P  POP       1.500
+ O13  POP      -0.780
+ O14  POP      -0.780
+ O12  POP      -0.570
+ O11  POP      -0.570
+  C1  POP      -0.080
+  HA  POP       0.090
+  HB  POP       0.090
+  C2  POP       0.170
+  HS  POP       0.090
+ O21  POP      -0.490
+ C21  POP       0.900
+ O22  POP      -0.630
+ C22  POP      -0.220
+ H2R  POP       0.090
+ H2S  POP       0.090
+  C3  POP       0.080
+  HX  POP       0.090
+  HY  POP       0.090
+ O31  POP      -0.490
+ C31  POP       0.900
+ O32  POP      -0.630
+ C32  POP      -0.220
+ H2X  POP       0.090
+ H2Y  POP       0.090
+ C23  POP      -0.180
+ H3R  POP       0.090
+ H3S  POP       0.090
+ C24  POP      -0.180
+ H4R  POP       0.090
+ H4S  POP       0.090
+ C25  POP      -0.180
+ H5R  POP       0.090
+ H5S  POP       0.090
+ C26  POP      -0.180
+ H6R  POP       0.090
+ H6S  POP       0.090
+ C27  POP      -0.180
+ H7R  POP       0.090
+ H7S  POP       0.090
+ C28  POP      -0.180
+ H8R  POP       0.090
+ H8S  POP       0.090
+ C29  POP      -0.150
+ H91  POP       0.150
+C210  POP      -0.150
+H101  POP       0.150
+C211  POP      -0.180
+H11R  POP       0.090
+H11S  POP       0.090
+C212  POP      -0.180
+H12R  POP       0.090
+H12S  POP       0.090
+C213  POP      -0.180
+H13R  POP       0.090
+H13S  POP       0.090
+C214  POP      -0.180
+H14R  POP       0.090
+H14S  POP       0.090
+C215  POP      -0.180
+H15R  POP       0.090
+H15S  POP       0.090
+C216  POP      -0.180
+H16R  POP       0.090
+H16S  POP       0.090
+C217  POP      -0.180
+H17R  POP       0.090
+H17S  POP       0.090
+C218  POP      -0.270
+H18R  POP       0.090
+H18S  POP       0.090
+H18T  POP       0.090
+ C33  POP      -0.180
+ H3X  POP       0.090
+ H3Y  POP       0.090
+ C34  POP      -0.180
+ H4X  POP       0.090
+ H4Y  POP       0.090
+ C35  POP      -0.180
+ H5X  POP       0.090
+ H5Y  POP       0.090
+ C36  POP      -0.180
+ H6X  POP       0.090
+ H6Y  POP       0.090
+ C37  POP      -0.180
+ H7X  POP       0.090
+ H7Y  POP       0.090
+ C38  POP      -0.180
+ H8X  POP       0.090
+ H8Y  POP       0.090
+ C39  POP      -0.180
+ H9X  POP       0.090
+ H9Y  POP       0.090
+C310  POP      -0.180
+H10X  POP       0.090
+H10Y  POP       0.090
+C311  POP      -0.180
+H11X  POP       0.090
+H11Y  POP       0.090
+C312  POP      -0.180
+H12X  POP       0.090
+H12Y  POP       0.090
+C313  POP      -0.180
+H13X  POP       0.090
+H13Y  POP       0.090
+C314  POP      -0.180
+H14X  POP       0.090
+H14Y  POP       0.090
+C315  POP      -0.180
+H15X  POP       0.090
+H15Y  POP       0.090
+C316  POP      -0.270
+H16X  POP       0.090
+H16Y  POP       0.090
+H16Z  POP       0.090
+  C3  CHL       0.140
+  H3  CHL       0.090
+  O3  CHL      -0.660
+ H3'  CHL       0.430
+  C4  CHL      -0.180
+ H4A  CHL       0.090
+ H4B  CHL       0.090
+  C5  CHL       0.000
+  C6  CHL      -0.150
+  H6  CHL       0.150
+  C7  CHL      -0.180
+ H7A  CHL       0.090
+ H7B  CHL       0.090
+  C8  CHL      -0.090
+  H8  CHL       0.090
+ C14  CHL      -0.090
+ H14  CHL       0.090
+ C15  CHL      -0.180
+H15A  CHL       0.090
+H15B  CHL       0.090
+ C16  CHL      -0.180
+H16A  CHL       0.090
+H16B  CHL       0.090
+ C17  CHL      -0.090
+ H17  CHL       0.090
+ C13  CHL       0.000
+ C18  CHL      -0.270
+H18A  CHL       0.090
+H18B  CHL       0.090
+H18C  CHL       0.090
+ C12  CHL      -0.180
+H12A  CHL       0.090
+H12B  CHL       0.090
+ C11  CHL      -0.180
+H11A  CHL       0.090
+H11B  CHL       0.090
+  C9  CHL      -0.090
+  H9  CHL       0.090
+ C10  CHL       0.000
+ C19  CHL      -0.270
+H19A  CHL       0.090
+H19B  CHL       0.090
+H19C  CHL       0.090
+  C1  CHL      -0.180
+ H1A  CHL       0.090
+ H1B  CHL       0.090
+  C2  CHL      -0.180
+ H2A  CHL       0.090
+ H2B  CHL       0.090
+ C20  CHL      -0.090
+ H20  CHL       0.090
+ C21  CHL      -0.270
+H21A  CHL       0.090
+H21B  CHL       0.090
+H21C  CHL       0.090
+ C22  CHL      -0.180
+H22A  CHL       0.090
+H22B  CHL       0.090
+ C23  CHL      -0.180
+H23A  CHL       0.090
+H23B  CHL       0.090
+ C24  CHL      -0.180
+H24A  CHL       0.090
+H24B  CHL       0.090
+ C25  CHL      -0.090
+ H25  CHL       0.090
+ C26  CHL      -0.270
+H26A  CHL       0.090
+H26B  CHL       0.090
+H26C  CHL       0.090
+ C27  CHL      -0.270
+H27A  CHL       0.090
+H27B  CHL       0.090
+H27C  CHL       0.090
+   N  CYP      -0.470
+  HN  CYP       0.310
+  CA  CYP       0.070
+  HA  CYP       0.090
+   C  CYP       0.510
+   O  CYP      -0.510
+  CB  CYP      -0.050
+ HB1  CYP       0.090
+ HB2  CYP       0.090
+  SG  CYP      -0.340
+  C1  CYP       0.630
+  O1  CYP      -0.520
+  C2  CYP      -0.080
+ H2A  CYP       0.090
+ H2B  CYP       0.090
+  C3  CYP      -0.180
+ H3A  CYP       0.090
+ H3B  CYP       0.090
+  C4  CYP      -0.180
+ H4A  CYP       0.090
+ H4B  CYP       0.090
+  C5  CYP      -0.180
+ H5A  CYP       0.090
+ H5B  CYP       0.090
+  C6  CYP      -0.180
+ H6A  CYP       0.090
+ H6B  CYP       0.090
+  C7  CYP      -0.180
+ H7A  CYP       0.090
+ H7B  CYP       0.090
+  C8  CYP      -0.180
+ H8A  CYP       0.090
+ H8B  CYP       0.090
+  C9  CYP      -0.180
+ H9A  CYP       0.090
+ H9B  CYP       0.090
+ C10  CYP      -0.180
+H10A  CYP       0.090
+H10B  CYP       0.090
+ C11  CYP      -0.180
+H11A  CYP       0.090
+H11B  CYP       0.090
+ C12  CYP      -0.180
+H12A  CYP       0.090
+H12B  CYP       0.090
+ C13  CYP      -0.180
+H13A  CYP       0.090
+H13B  CYP       0.090
+ C14  CYP      -0.180
+H14A  CYP       0.090
+H14B  CYP       0.090
+ C15  CYP      -0.180
+H15A  CYP       0.090
+H15B  CYP       0.090
+ C16  CYP      -0.270
+H16A  CYP       0.090
+H16B  CYP       0.090
+H16C  CYP       0.090
+   N  NME      -0.470
+   H  NME       0.310
+ CH3  NME      -0.110
+HH31  NME       0.090
+HH32  NME       0.090
+HH33  NME       0.090
