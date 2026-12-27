@@ -134,7 +134,7 @@ Ready to contribute? Here's how to set up `pypka` for local development.
     $ cd pypka/
     $ pixi install
 
-   Pixi builds NextGenPB Lite from pinned source until its wheels are available.
+   Pixi installs the pinned NextGenPB Lite wheel from PyPI.
    The ``delphi`` environment also installs the optional DelPhi backend.
 
 4. Create a branch for local development::
@@ -210,11 +210,8 @@ To reproduce locally, start with an empty ``dist/`` and Docker running::
     $ bash .github/build-release.sh
     $ bash .github/check-release.sh 3.12
 
-Before NextGenPB Lite is on PyPI, set ``SOLVER_WHEELS`` to the absolute
-path of its local wheel directory for the second command. Hosted checks
-require the pinned solver release on PyPI. Once available, remove the
-NextGenPB Git pin, build tools and no-build-isolation setting from the Pixi
-runtime, then regenerate ``pixi.lock``.
+The release checks install the local PypKa wheel with binary dependencies
+from PyPI and test both the default and optional DelPhi installations.
 
 For publication, configure a protected ``pypi`` GitHub environment with
 required reviewers and register ``distribution.yml`` as a PyPI Trusted

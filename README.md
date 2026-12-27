@@ -31,11 +31,11 @@ Starting templates for the the API and CLI usage can be found [here](https://pyp
 Use CPython 3.9–3.14 on x86-64 Linux with glibc 2.28 or newer, including
 Linux under WSL2. Other platforms are best effort.
 
-Until NextGenPB Lite is on PyPI, run `pixi run pypka doctor` from this
-checkout. Pixi builds the pinned solver automatically. For a local wheel
+Run `pixi run pypka doctor` from a v3 checkout. Pixi installs the
+NextGenPB Lite wheel from PyPI. For a local PypKa wheel
 installation see the [installation guide](docs/source/getting_started/installation.rst).
 
-Once both packages are published, use `python -m pip install pypka`
+Once PypKa v3 is released, use `python -m pip install pypka`
 for NextGenPB Lite or `python -m pip install "pypka[delphi]"` for both solvers.
 Run `pypka doctor` to check your installation.
 

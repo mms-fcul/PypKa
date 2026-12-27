@@ -87,25 +87,9 @@ platforms = ["linux-64"]
 
 [tool.pixi.feature.runtime.dependencies]
 numpy = ">=2,<3"
-# Build the pinned solver from source until its wheels are on PyPI.
-cxx-compiler = "*"
-cmake = "*"
-ninja = "*"
-make = "*"
-zlib = "*"
-cgal-cpp = "*"
-libboost-devel = "*"
-gmp = "*"
-mpfr = "*"
-tbb-devel = "*"
-scikit-build-core = ">=0.10"
 
 [tool.pixi.feature.runtime.pypi-dependencies]
 pypka = { path = ".", editable = true }
-nextgenpb-lite = { git = "https://github.com/concept-lab/NextGenPB", rev = "69d67aed13b38c8e6c635ecfafd3a352f4de082d" }
-
-[tool.pixi.feature.runtime.pypi-options]
-no-build-isolation = ["nextgenpb-lite"]
 
 [tool.pixi.feature.py39.dependencies]
 python = "3.9.*"
@@ -138,6 +122,9 @@ mypy = "*"
 pytest = ">=6.2.5"
 pytest-cov = "*"
 setuptools = "*"
+
+[tool.pixi.feature.docs.dependencies]
+make = "*"
 
 [tool.pixi.feature.docs.pypi-dependencies]
 recommonmark = "*"
