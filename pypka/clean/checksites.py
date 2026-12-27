@@ -2,14 +2,14 @@ import logging
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from pypka.constants import (
-    PROTEIN_RESIDUES,
-    TITRABLERESIDUES,
-    TITRABLETAUTOMERS,
-    REGULARTITRATINGRES,
-)
 from pypka.clean.forcefield import DISULFIDE_ATOMS, main_chains, solver_residue
 from pypka.clean.formats import new_pdb_line, read_pdb_line
+from pypka.constants import (
+    PROTEIN_RESIDUES,
+    REGULARTITRATINGRES,
+    TITRABLERESIDUES,
+    TITRABLETAUTOMERS,
+)
 from pypka.site_id import SiteID, terminal_key
 
 if TYPE_CHECKING:

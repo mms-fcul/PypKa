@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import asdict
 from statistics import mean, stdev
 
-from pypka.config import Config, OUTPUT_PATHS
+from pypka.config import OUTPUT_PATHS, Config
 from pypka.main import _calculation_lock
 from pypka.mc.energies import load_energies
 from pypka.mc.run_mc import MonteCarlo

@@ -1,8 +1,8 @@
 """Write protonation states using only the prepared atoms in this calculation."""
 
+import logging
 from collections import defaultdict
 from dataclasses import dataclass
-import logging
 
 from pypka.clean import forcefield as ff
 from pypka.clean.formats import new_pdb_line, read_pdb_line, read_pqr_line

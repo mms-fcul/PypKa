@@ -30,7 +30,7 @@ jobs:
       - checkout_https
       - install_pixi
       - run:
-          name: run mypy and flake8
+          name: run mypy and Ruff
           command: |
             set -e
             source "$BASH_ENV"

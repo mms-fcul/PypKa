@@ -1,10 +1,9 @@
 import time
 from copy import copy
 
+from pypka.clean.formats import new_pdb_line
 from pypka.constants import KBOLTZ, LOG10
 from pypka.pb_backends import get_backend
-
-from pypka.clean.formats import new_pdb_line
 
 
 class Tautomer(object):
