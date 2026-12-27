@@ -63,15 +63,37 @@ def test_titration_matches_boltzmann_average(coulomb, tripeptide, options):
             assert site.pK == pytest.approx(pka, abs=0.1)
 
 
+@pytest.mark.parametrize("ff", ["AMBER14SB", "CHARMM36m"])
 @pytest.mark.parametrize(
-    "ff",
-    ["AMBER14SB", "CHARMM36m"],
+    "pdb, chain, sites, residues",
+    [
+        (KTP_PDB, " ", ["1N", "1", "2C"], range(1, 3)),
+        # From an N-terminal proline to a C-terminal cysteine.
+        (
+            FIXTURES / "proteins/2A25/2A25.pdb",
+            "A",
+            ["126", "147", "282", "282C"],
+            [*range(125, 129), *range(145, 150), *range(279, 283)],
+        ),
+    ],
+    ids=["tripeptide", "fragments"],
 )
-@pytest.mark.xfail(strict=True, reason="cleaned names are missing from the database")
-def test_clean_pdb_with_other_force_fields(coulomb, tripeptide, ff):
-    check_energies(
-        tripeptide(structure=str(KTP_PDB), chain=" ", clean_pdb=True, ffID=ff)
+def test_clean_pdb_with_other_force_fields(
+    coulomb, tripeptide, pdb, chain, sites, residues, ff
+):
+    lines = [
+        line
+        for line in pdb.read_text().splitlines(True)
+        if line.startswith("ATOM")
+        and line[21] == chain
+        and int(line[22:26]) in residues
+    ]
+    Path("input.pdb").write_text("".join(lines))
+    calculation = tripeptide(
+        structure="input.pdb", chain=chain, sites=sites, clean_pdb=True, ffID=ff
     )
+    assert len(list(calculation)) == len(sites)
+    check_energies(calculation)
 
 
 def test_only_the_titrating_site_is_charged(coulomb, tripeptide):
@@ -128,30 +150,21 @@ def test_periodic_translation_changes_nothing(coulomb, tripeptide, shift, cutoff
         assert np.abs(charged - 20).max() < 5
 
 
-@pytest.mark.xfail(strict=True, reason="site centers ignore the periodic boundary")
-@pytest.mark.parametrize("shift", [(1.8, 0), (0, 1.6)], ids=["x", "y"])
-def test_residue_split_by_the_periodic_boundary(coulomb, tripeptide, shift):
-    options = dict(box=BOX, run="PB")
+@pytest.mark.parametrize(
+    "shift",
+    [(1.8, 0), (1.9, 0), (1.5, 0), (0, 1.6), (0, 1.4), (1.8, 1.6)],
+    ids=lambda shift: "{}-{}".format(*shift),
+)
+@pytest.mark.parametrize("cutoff", [-1, 0.6])
+def test_residue_split_by_the_periodic_boundary(coulomb, tripeptide, shift, cutoff):
+    options = dict(box=BOX, run="PB", cutoff=cutoff)
     moved = tripeptide(shift=(*shift, 0), **options)
     assert pkints(moved) == pytest.approx(pkints(tripeptide(**options)), abs=2e-3)
 
 
-@pytest.mark.parametrize(
-    "box",
-    [
-        None,
-        pytest.param(
-            BOX,
-            marks=pytest.mark.xfail(
-                strict=True, reason="the box is placed around the original center"
-            ),
-        ),
-    ],
-    ids=["isolated", "periodic"],
-)
-def test_truncated_grid_drops_atoms_outside_the_box(coulomb, tripeptide, box):
+def test_truncated_grid_drops_atoms_outside_the_box(coulomb, tripeptide):
     # 11 points at 1 point/A, plus 5 % and rounded down, leaves 5 A each side.
-    tripeptide(run="PB", truncated_grid=True, gsize=11, scaleP=1, box=box)
+    tripeptide(run="PB", truncated_grid=True, gsize=11, scaleP=1)
     whole = [atoms for atoms in coulomb if atoms.kind == "whole"]
     assert whole
     for atoms in whole:
@@ -160,6 +173,23 @@ def test_truncated_grid_drops_atoms_outside_the_box(coulomb, tripeptide, box):
         assert np.all(atoms.radii[offsets > 5] == 0)
         assert np.all(atoms.charges[offsets > 5] == 0)
         assert np.count_nonzero(atoms.radii[offsets < 5]) > 5
+
+
+def test_truncated_periodic_grid_only_drops_distant_atoms(coulomb, tripeptide):
+    # The grid spans the 40 A box, so 5 % more leaves 23 A each side.
+    options = dict(run="PB", gsize=11, box=BOX, slice=0.4)
+    tripeptide(**options)
+    everything = [atoms for atoms in coulomb if atoms.kind == "whole"]
+    del coulomb[:]
+    tripeptide(truncated_grid=True, **options)
+    truncated = [atoms for atoms in coulomb if atoms.kind == "whole"]
+    assert len(truncated) == len(everything)
+    for full, atoms in zip(everything, truncated):
+        inside = np.abs(full.positions - full.acent).max(axis=1) < 23
+        assert not np.all(inside)
+        np.testing.assert_array_equal(atoms.positions, full.positions[inside])
+        np.testing.assert_array_equal(atoms.radii, full.radii[inside])
+        np.testing.assert_array_equal(atoms.charges, full.charges[inside])
 
 
 def test_membrane_keeps_every_atom_and_stays_neutral(coulomb, tripeptide):

@@ -219,6 +219,8 @@ class Tautomer(object):
         new_atoms = []
 
         lookup_atoms_keys = self.molecule.config.delphi_params.lookup_atoms.keys()
+        charged_names = self.site.getChargedAtomNames()
+        charged_atoms = []
 
         for atom_position in range(delphimol.natoms):
             aID = atom_position + 1
@@ -237,6 +239,8 @@ class Tautomer(object):
 
                 if atom_id in self.site.getAtomNumbersList():
                     p_chrgv4[atom_position] = self.getCharge(atom_name)
+                    if atom_name in charged_names:
+                        charged_atoms.append(atom_position)
                 else:
                     p_chrgv4[atom_position] = 0.0
             else:
@@ -289,10 +293,8 @@ class Tautomer(object):
                 new_atoms += pbc_atoms
 
         if self.molecule.config.delphi_params["truncated_grid"]:
-            if self.molecule.config.delphi_params["pbc_dim"] == 2:
-                site_center = self.site.getCenterOriginal()
-            else:
-                site_center = self.site.getCenter()
+            # The atoms were already moved to the periodic box centered on the site.
+            site_center = self.site.getCenter()
 
             new_box_edge = int(
                 self.molecule.config.delphi_params["gsize"]
@@ -303,21 +305,19 @@ class Tautomer(object):
             box_lower_limit = [i - new_box_edge for i in site_center]
             box_upper_limit = [i + new_box_edge for i in site_center]
 
-            site_atom_position = -1
-            for atom_position in range(delphimol.natoms):
-                x, y, z = self.read_atom_positions(p_atpos, atom_position)
+            def is_inside(position):
+                return all(
+                    lower < value < upper
+                    for lower, value, upper in zip(
+                        box_lower_limit, position, box_upper_limit
+                    )
+                )
 
-                if not (
-                    x > box_lower_limit[0]
-                    and x < box_upper_limit[0]
-                    and y > box_lower_limit[1]
-                    and y < box_upper_limit[1]
-                    and z > box_lower_limit[2]
-                    and z < box_upper_limit[2]
-                ):
-                    site_atom_position += 1
+            for atom_position in range(delphimol.natoms):
+                if not is_inside(self.read_atom_positions(p_atpos, atom_position)):
                     p_rad3[atom_position] = 0.0
                     p_chrgv4[atom_position] = 0.0
+            new_atoms = [atom for atom in new_atoms if is_inside(atom[:3])]
 
         natoms = delphimol.changeStructureSize(
             p_atpos,
@@ -328,6 +328,7 @@ class Tautomer(object):
             extra_atoms=new_atoms,
             natoms=delphimol.natoms,
         )
+        delphimol.charged_atoms = charged_atoms
         acent = self.getSiteAcent()
 
         pdb_text = ""
@@ -426,12 +427,16 @@ class Tautomer(object):
 
         pdb_text = ""
         site_atom_position = -1
+        charged_names = self.site.getChargedAtomNames()
+        charged_atoms = []
         for atom_name, atom_id, atom_position in molecule.iterAtoms():
             if atom_id in self.site.getAtomNumbersList():
                 site_atom_position += 1
                 p_atpos[site_atom_position] = delphimol.p_atpos[atom_position]
                 p_rad3[site_atom_position] = delphimol.p_rad3[atom_position]
                 p_chrgv4[site_atom_position] = self.getCharge(atom_name)
+                if atom_name in charged_names:
+                    charged_atoms.append(site_atom_position)
                 atinf[site_atom_position].value = delphimol.atinf[atom_position].value
                 # TODO: should be done only once per site
                 if self.molecule.config.delphi_params["pbc_dim"] == 2:
@@ -439,8 +444,8 @@ class Tautomer(object):
                     p_atpos[site_atom_position][1] += offset_y
                     p_atpos[site_atom_position][2] += offset_z
 
-                    p_atpos[atom_position] = self.putInsideBox(
-                        p_atpos[atom_position], box_x, box_y
+                    p_atpos[site_atom_position] = self.putInsideBox(
+                        p_atpos[site_atom_position], box_x, box_y
                     )
 
                 # p_chrgv4[site_atom_position] = round(p_chrgv4[site_atom_position], 3)
@@ -460,6 +465,7 @@ class Tautomer(object):
         delphimol.changeStructureSize(
             p_atpos, p_rad3, p_chrgv4, atinf, p_iatmed, natoms=self.natoms
         )
+        delphimol.charged_atoms = charged_atoms
         acent = self.getSiteAcent()
 
         if self.molecule.config.debug:

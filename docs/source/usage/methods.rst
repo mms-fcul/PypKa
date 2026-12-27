@@ -12,9 +12,10 @@ Main Methods
    ``getParameters()`` and ``getParametersDict()`` on the instance.
    The optional keyword-only ``mp_context`` argument accepts a context
    from ``multiprocessing.get_context()``, for example
-   ``multiprocessing.get_context("forkserver")`` where available.
-   The default is ``spawn`` and does not change the application's global
-   start method. This argument applies only to DelPhi. The interaction
+   ``multiprocessing.get_context("spawn")``.
+   The default is ``forkserver``, or ``spawn`` where it is not available, and does
+   not change the application's global start method. This argument applies only to
+   the Poisson-Boltzmann solver. The interaction
    and Monte Carlo kernels use threads rather than child processes.
 
    Iterating over a calculation yields its sites in calculation order.
