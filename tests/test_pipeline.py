@@ -63,15 +63,37 @@ def test_titration_matches_boltzmann_average(coulomb, tripeptide, options):
             assert site.pK == pytest.approx(pka, abs=0.1)
 
 
+@pytest.mark.parametrize("ff", ["AMBER14SB", "CHARMM36m"])
 @pytest.mark.parametrize(
-    "ff",
-    ["AMBER14SB", "CHARMM36m"],
+    "pdb, chain, sites, residues",
+    [
+        (KTP_PDB, " ", ["1N", "1", "2C"], range(1, 3)),
+        # From an N-terminal proline to a C-terminal cysteine.
+        (
+            FIXTURES / "proteins/2A25/2A25.pdb",
+            "A",
+            ["126", "147", "282", "282C"],
+            [*range(125, 129), *range(145, 150), *range(279, 283)],
+        ),
+    ],
+    ids=["tripeptide", "fragments"],
 )
-@pytest.mark.xfail(strict=True, reason="cleaned names are missing from the database")
-def test_clean_pdb_with_other_force_fields(coulomb, tripeptide, ff):
-    check_energies(
-        tripeptide(structure=str(KTP_PDB), chain=" ", clean_pdb=True, ffID=ff)
+def test_clean_pdb_with_other_force_fields(
+    coulomb, tripeptide, pdb, chain, sites, residues, ff
+):
+    lines = [
+        line
+        for line in pdb.read_text().splitlines(True)
+        if line.startswith("ATOM")
+        and line[21] == chain
+        and int(line[22:26]) in residues
+    ]
+    Path("input.pdb").write_text("".join(lines))
+    calculation = tripeptide(
+        structure="input.pdb", chain=chain, sites=sites, clean_pdb=True, ffID=ff
     )
+    assert len(list(calculation)) == len(sites)
+    check_energies(calculation)
 
 
 def test_only_the_titrating_site_is_charged(coulomb, tripeptide):
