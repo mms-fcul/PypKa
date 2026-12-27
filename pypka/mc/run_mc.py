@@ -1,6 +1,7 @@
 import numpy as np
 from pypka.concurrency import run_mc
 from pypka.constants import KBOLTZ, PKAPLACEHOLDER, MAXNPKHALFS
+from pypka.titsite import Titsite
 from pypka.mc.energies import save_energies
 
 
@@ -52,9 +53,9 @@ class MonteCarlo:
                 for _ in range(diff):
                     i.append(filler)
 
-        states_ddG = [[] for _ in self.sites]
-        possible_states_g = [[] for _ in self.sites]
-        possible_states_occ = [[] for _ in self.sites]
+        states_ddG: list[list[float]] = [[] for _ in self.sites]
+        possible_states_g: list[list[float]] = [[] for _ in self.sites]
+        possible_states_occ: list[list[int]] = [[] for _ in self.sites]
 
         temperature = float(self.config.pypka_params["temp"])
         isite = -1
@@ -197,7 +198,7 @@ class MonteCarlo:
 
     def get_coupled_sites(self):
         """Get coupled sites"""
-        self.coupled_sites_dict = {}
+        self.coupled_sites_dict: dict[Titsite, list[Titsite]] = {}
         for sitei1, sitei2 in self.coupled_sites_pairs:
             site1 = self.config.parallel_params.all_sites[sitei1]
             site2 = self.config.parallel_params.all_sites[sitei2]

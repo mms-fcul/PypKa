@@ -50,7 +50,7 @@ def exact_mc(prepared, pH, *, max_configurations=100_000):
         indices, configurations[:, i] = np.divmod(indices, sizes[i])
 
     log_weights = np.zeros(count)
-    columns = []
+    columns: list[np.ndarray] = []
     for i, states in enumerate(configurations.T):
         log_weights -= prepared.energies[i, states]
         log_weights -= math.log(10) * pH * prepared.occupancy[i, states]

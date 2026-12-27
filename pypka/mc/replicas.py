@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import asdict
 from statistics import mean, stdev
 
-from pypka.config import Config
+from pypka.config import Config, OUTPUT_PATHS
 from pypka.main import _calculation_lock
 from pypka.mc.energies import load_energies
 from pypka.mc.run_mc import MonteCarlo
@@ -49,22 +49,14 @@ def run_replicas(parameters, seeds):
         params = config.pypka_params
         if not (params.load_mc_energies or params.load_mc_energies_dict):
             raise ValueError("Replicas require saved MC energies")
-        if any(
-            (
-                params.f_out,
-                params.f_prot_out,
-                params.f_all_prot_out,
-                params.coupled_sites_output,
-                params.f_structure_out,
-                params.save_pdb,
-                params.save_mc_energies,
-            )
-        ):
+        if any(params[name] for name in OUTPUT_PATHS):
             raise ValueError("Replica analysis does not accept output paths")
         load_energies(config)
 
     parallel = config.parallel_params
     sites = parallel.all_sites
+    if sites is None or parallel.npossible_states is None:
+        raise ValueError("Saved energies lack sites or state counts")
     phs = config.mc_params.pH_values
     runs = []
     pkas = []

@@ -80,7 +80,7 @@ class DelPhiBackend(PBBackend):
         upper = (positions + radii).max(axis=0)
         reach = max((upper - centers).max(), (centers - lower).max())
 
-        scales = (coarse, fine)
+        scales: tuple[float, ...] = (coarse, fine)
         filled = (molecule.igrid - 1) // 2 * params["grid_fill"]
         if reach * coarse > filled:
             outer = min(MAX_OUTER_SCALE, filled / reach)

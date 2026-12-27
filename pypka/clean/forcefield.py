@@ -1,5 +1,19 @@
 """Force-field nomenclature data. See tables/NOTICE for provenance."""
 
+from pypka.constants import PROTEIN_RESIDUES
+
+FAMILIES = {"G54A7": "GROMOS", "CHARMM36m": "CHARMM", "AMBER14SB": "AMBER"}
+DISULFIDE_ATOMS = {
+    "GROMOS": {"N", "CA", "CB", "SG", "C", "O", "H"},
+    "CHARMM": {"N", "CA", "CB", "SG", "C", "O", "HN", "HA", "HB1", "HB2"},
+    "AMBER": {"N", "CA", "CB", "SG", "C", "O", "H", "HA", "HB1", "HB2"},
+}
+CTR_NAMES = {"GROMOS": ("O", "HO"), "CHARMM": ("OT", "HT"), "AMBER": ("OC", "HC")}
+_HISTIDINES = {"CHARMM": ("HSD", "HSE", "HSP"), "AMBER": ("HID", "HIE", "HIP")}
+_SOLVER_HIS = {"CHARMM": "HSP", "AMBER": "HI2"}
+TERMINAL_ATOMS = {"O1", "O2", "OT1", "OT2", "OXT", "H1", "H2", "H3", "HN1", "HN2"}
+_METHYLENES = {"HA3", "HB3", "HG3", "HD3", "HE3", "HG13"}
+
 main_chains = {
     "AMBER": {"main": ("N", "H", "HA", "CA", "C", "O"), "NTR": (), "CTR": ()},
     "GROMOS": {"main": ("N", "H", "CA", "C", "O"), "NTR": (), "CTR": ("N", "H", "CA")},
@@ -256,3 +270,62 @@ RESIDUE_REFSTATE = {
     "LYSN": "LYS",
     "ISU": "CYS",
 }
+
+_CHARMM_NAMES = {
+    alias: name for name, aliases in CHARMM_protomers.items() for alias in aliases
+}
+OUTPUT_STATES = {
+    "amber": (AMBER_protomers, gromos2amber),
+    "charmm": (CHARMM_protomers, gromos2charmm),
+    "gromos_cph": (GROMOS_protomers, {}),
+}
+OUTPUT_HYDROGENS = {
+    "charmm": (CHARMM_Hs, CHARMM_mainchain_Hs),
+    "amber": (AMBER_Hs, AMBER_mainchain_Hs),
+    "gromos_cph": (AMBER_Hs, AMBER_mainchain_Hs),
+}
+
+
+def input_residue(name, family, *, automatic=False):
+    if automatic:
+        return _CHARMM_NAMES.get(name, name) if family == "CHARMM" else name
+    return "HIS" if name in _HISTIDINES.get(family, ()) else name
+
+
+def preparation_residue(name, family):
+    aliases = _HISTIDINES.get(family)
+    return aliases[-1] if aliases and name in aliases else name
+
+
+def solver_residue(name, family, fixed):
+    if name == "HIS" and not fixed:
+        return _SOLVER_HIS.get(family, name)
+    return name
+
+
+def amber_name(atom, atoms):
+    """Match the GROMACS AMBER topology used by the charge database."""
+    if "HD13" in atoms and "CD2" not in atoms and atom.startswith(("CD1", "HD1")):
+        return atom.replace("D1", "D", 1)
+    first = atom[:-1] + "1"
+    if atom in _METHYLENES and first not in atoms:
+        return first
+    return atom
+
+
+def prepared_atom(atom, residue, terminal, family):
+    if terminal == "CTR" and atom in ("O", "OXT"):
+        atom = CTR_NAMES[family][0] + ("1" if atom == "O" else "2")
+    elif terminal:
+        atom = RENAME_ATOMS[terminal].get(atom, atom)
+    elif atom in TERMINAL_ATOMS and residue in PROTEIN_RESIDUES:
+        amide = "HN" if family == "CHARMM" else "H"
+        atom = {"O1": "O", "OT1": "O", "H1": amide}.get(atom)
+    return atom
+
+
+def site_atom(atom, residue, site):
+    atom = RENAME_ATOMS.get(site, {}).get(atom, atom)
+    if residue == "CYS" and atom in ("1CB", "1SG"):
+        return atom[1:]
+    return atom

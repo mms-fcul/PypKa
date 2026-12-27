@@ -1,13 +1,10 @@
 """Discover titratable side chains and termini in normalized PDB records."""
 
-from pypka.clean.forcefield import CHARMM_protomers
+from pypka.clean.forcefield import input_residue
 from pypka.clean.formats import read_pdb_line
 from pypka.constants import PROTEIN_RESIDUES, TITRABLETAUTOMERS
 
 _C_TERMINAL = {"CT", "OT", "OT1", "OT2", "OC1", "OC2", "O1", "O2", "OXT"}
-_CHARMM_NAMES = {
-    alias: name for name, aliases in CHARMM_protomers.items() for alias in aliases
-}
 
 
 def _atoms(source, chains):
@@ -34,8 +31,7 @@ def identify_tit_sites(source, chains, nomenclature="PDB", add_ser_thr=False):
         sidechains -= {"SER", "THR"}
     started = set()
     for chain, number, residue, atom in _atoms(source, sites):
-        if nomenclature == "CHARMM":
-            residue = _CHARMM_NAMES.get(residue, residue)
+        residue = input_residue(residue, nomenclature, automatic=True)
         if residue not in PROTEIN_RESIDUES:
             continue
         # String keys let a terminus coexist with a side chain at the same number.
