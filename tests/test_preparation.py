@@ -86,10 +86,31 @@ def test_histidine_and_disulfides(tmp_path, family, name, optimize):
     assert {"HD1", "HE2"} <= histidine
 
 
+def test_default_keeps_side_chains_and_optimizes_hydrogens(tmp_path):
+    source = copy(FIXTURES.parent / "benchmarks/pkad-r/inputs/1YMB.pdb", tmp_path)
+    output = tmp_path / "out.pqr"
+
+    def positions(path):
+        return {
+            (line[12:16].strip(), int(line[22:26])): read_pdb_line(line)[5:]
+            for line in path.read_text().splitlines() if line.startswith("ATOM")
+        }
+
+    original = positions(Path(source))
+    prepare_structure(source, output, "GROMOS")
+    default = positions(output)
+    for key in [("ND1", 119), ("NE2", 152)]:
+        assert default[key] == original[key]
+    prepare_structure(source, output, "GROMOS", optimize=False)
+    assert default["HG", 58] != positions(output)["HG", 58]
+    prepare_structure(source, output, "GROMOS", preserve_heavy_atoms=False)
+    assert dist(default["ND1", 119], positions(output)["ND1", 119]) > 2
+
+
 def test_clash_removal_preserves_terminal_bonds(tmp_path):
     source = copy(FIXTURES / "lyso/lyso_multichain_all/lyso.pdb", tmp_path)
     output = tmp_path / "out.pqr"
-    prepare_structure(source, output, "GROMOS")
+    prepare_structure(source, output, "GROMOS", preserve_heavy_atoms=False)
     atoms = {
         (line[21], int(line[22:26]), line[12:16].strip()): tuple(
             float(line[i : i + 8]) for i in (30, 38, 46)

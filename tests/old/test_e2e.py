@@ -81,7 +81,8 @@ SLOW_CLI_CASES = [
     CLI_CASES + [pytest.param(c, marks=pytest.mark.slow) for c in SLOW_CLI_CASES],
 )
 def test_cli(case, tmp_path):
-    check_cli_case(case, tmp_path)
+    # These frozen references predate the no-flips default.
+    check_cli_case(case, tmp_path, legacy_preparation=True)
 
 
 class TestAPI(object):
@@ -301,6 +302,7 @@ class TestAPI(object):
         ]
         params = {
             "structure": str(FIXTURES / "proteins/Ab269/Ab269-RBD.pdb"),
+            "preserve_heavy_atoms": False,
             "ncpus": ncpus,
             "mc_convergence": "disabled",
             "pb_solver": "delphi4py",

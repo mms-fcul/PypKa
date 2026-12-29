@@ -47,6 +47,14 @@ well as experimentally determined structures. These structures are
 preprocessed with Python 3 PDB2PQR and PypKa-compatible naming tables
 according to the defined :py:data:`ffinput`.
 
+By default, ``preserve_heavy_atoms = True`` keeps deposited heavy-atom
+coordinates during PDB2PQR protonation. Missing atoms are still repaired.
+PypKa skips both steric clash removal (debumping) steps and holds His, Asn
+and Gln fixed to prevent side-chain flips. Other hydrogen positions are
+still optimized unless ``pdb2pqr_h_opt = False``. Set
+``preserve_heavy_atoms = False`` to restore the earlier v3 preparation
+with debumping and, when hydrogen optimization is enabled, flips.
+
 
 Lipidic Systems Support
 -----------------------

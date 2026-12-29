@@ -91,6 +91,7 @@ def build_manifest(titration):
                 "ffinput",
                 "clean_pdb",
                 "pdb2pqr_h_opt",
+                "preserve_heavy_atoms",
                 "remove_hs",
                 "keep_ions",
                 "ser_thr_titration",

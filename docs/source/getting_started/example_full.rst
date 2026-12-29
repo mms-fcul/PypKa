@@ -35,6 +35,7 @@ Complete Parameters File Template
    ffinput = GROMOS          # Input structure nomenclature scheme ("GROMOS", "AMBER", "CHARMM")
    clean_pdb = True          # Clean the input structure
    pdb2pqr_h_opt = True      # Allow pdb2pqr to optimize the hydrogen positions
+   preserve_heavy_atoms = True  # Skip debumping and His/Asn/Gln flips
    remove_hs = True          # Remove hydrogens in the input structure
    keep_ions = False         # Keep NA+ and CL- ions in the structure
    ser_thr_titration = True  # Titrate SER and THR residues
