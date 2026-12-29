@@ -33,10 +33,10 @@ Python 3.9 and 3.12). Both commands finish silently if the scores match:
    python3 benchmarks/pkad-r/shift_metrics.py | cmp - benchmarks/pkad-r/shift_metrics.csv
 
 **Recalculating** replaces only the ``pypka_dev`` column in a new output
-directory. Use the checkout's Pixi environment with DelPhi licensed.
-For preprocessing, pdbmender 0.6.1 needs ``/usr/bin/gawk`` and invokes
-``python2.7`` from ``PATH`` for PDB2PQR even when PypKa runs under
-Python 3. No other predictors are needed.
+directory. The v3 checkout uses Python 3 PDB2PQR and NextGenPB Lite by
+default. You do not need DelPhi, Python 2 or any of the comparison
+predictors for this rerun. The historical environments described below
+apply to the frozen results, not to current installations.
 
 .. code-block:: bash
 
@@ -70,7 +70,7 @@ Reading a change
 The frozen PypKa 2.10.0 release and checkout produced identical predictions
 for all 601 sites with a PypKa point estimate, including every unflagged site.
 These are the **unflagged** scores against experiment for 2.10.0, not
-expected outputs for 3.0.0a1, which uses a newer delphi4py:
+expected outputs for v3, which defaults to a different solver:
 
 ===========  ==================  =====  =====  ======  ========  ========
 Tier         Small/Medium/Large  RMSE   MAE    Bias    Skill     Response

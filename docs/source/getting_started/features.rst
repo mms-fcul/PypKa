@@ -1,66 +1,82 @@
-Main Features
-=============
+Scientific background
+=====================
 
+What does a reported pKa mean?
+------------------------------
 
-Easy to Install
----------------
+Consider a carboxyl group with two nearby hydrogen-bond partners. A
+proton can occupy different positions even when the group's net charge
+is unchanged. Treating the whole group as a single point charge misses
+that distinction. PypKa samples both **protonation** (how many protons
+are bound) and **tautomerism** (where they are bound).
 
-As seen in the `installation page <installation.html>`_, PypKa is
-easilly installed from the command line.
+At each pH, add the probabilities of the protonated states of a site.
+The resulting fraction is its titration curve. PypKa interpolates where
+this fraction crosses 0.5. That midpoint is a property of the site
+**in this system**, not the dissociation constant of an isolated amino acid.
 
+For one independent transition, the Henderson–Hasselbalch estimate is
 
-Easy to Use
------------
+.. math::
 
-The :doc:`basic example <example_basic>` can be
-adjusted to your system. Although many :doc:`parameters <../usage/parameters>`
-can be modified by an advanced user, simple users can confidently use
-the default values.
+   f_{\mathrm{H}} = \frac{1}{1 + 10^{\mathrm{pH} - \mathrm{p}K_a}}.
 
+In a coupled system, protonating a neighbour can change the relative
+energies of this site's states. The sampled curve need not follow the
+single-transition equation. Use the sampled populations at the pH of
+interest, not a curve reconstructed from the first crossing.
 
-API & CLI
----------
+* **Several crossings:** inspect the full curve and repeat with different
+  seeds. A shallow region near 0.5 can turn small sampling fluctuations
+  into extra crossings. Coupling can also produce non-monotonic curves.
+* **No crossing:** the site may remain predominantly in one state
+  throughout the sampled range. Check both endpoints. A missing pKa is
+  not evidence that the group is neutral.
+* **No site:** inspect the preparation report. This is different from
+  sampling a site and finding no transition.
 
-Every interface has its pros and cons. With PypKa you can choose to
-run you calculations via a python API or from the command-line. In the
-future we will present a webserver interface as well. 
+From a structure to a titration curve
+-------------------------------------
 
+1. **Prepare the structure.** Identify titratable sites, add missing
+   atoms and generate their allowed states. The input conformation
+   determines burial, contacts and solvent accessibility.
+2. **Compute intrinsic energies.** Compare a site's electrostatic
+   solvation in the protein and a model compound. Combine the difference
+   and the interaction with background charges with the microscopic
+   reference pKa from the force-field tables. An intrinsic pKa is not
+   the final coupled prediction.
+3. **Compute pair interactions.** Store the interaction energy between
+   states of different sites. Restricting the set of titrating residues
+   changes which interactions can fluctuate during sampling.
+4. **Sample the joint distribution.** At each pH, estimate populations
+   by Monte Carlo (MC) instead of enumerating every possible combination.
+   The same electrostatic energies can be :doc:`reused <../usage/replay>`
+   for a different pH grid, but not for a different dielectric or structure.
 
-Fast and accurate
------------------
+In reduced units, let :math:`u_i` be a state's pH-independent energy,
+:math:`n_i` its proton count relative to a reference and :math:`u_{ij}`
+the pair energy. For a joint configuration :math:`s`, up to a common
+additive constant,
 
-As a Poisson-Boltzmann-based pKa predictor, PypKa provides an
-interesting trade-off between speed and accuracy. You can also
-manually set some input parameters such as :py:data:`convergence`,
-:py:data:`gsize` or :py:data:`sites`, to adjust the balance between
-accuracy and speed as you please. Further speed gains can be achieved
-by taking advantage of the highly scalable multiprocessing
-capabilities (:py:data:`ncpus`).
+.. math::
 
+   U(s;\mathrm{pH}) / k_BT =
+   \sum_i [u_i(s_i) + n_i(s_i)\ln(10)\,\mathrm{pH}]
+   + \sum_{i<j} u_{ij}(s_i,s_j).
 
-Flexibility of Input Structures
--------------------------------
+The probability is proportional to :math:`\exp(-U/k_BT)`. Higher pH
+penalizes states with more bound protons. For a small state space,
+:doc:`exact enumeration <../usage/exact>` checks MC sampling of this
+distribution, not the physical assumptions used to build the energies.
 
-PypKa supports PDB, mmCIF and GROMACS input and
-the most popular atomistic force-fields (AMBER, CHARMM & GROMOS) as
-well as experimentally determined structures. These structures are
-preprocessed with Python 3 PDB2PQR and PypKa-compatible naming tables
-according to the defined :py:data:`ffinput`.
+.. toctree::
+   :maxdepth: 1
 
-By default, ``preserve_heavy_atoms = True`` keeps deposited heavy-atom
-coordinates during PDB2PQR protonation. Missing atoms are still repaired.
-PypKa skips both steric clash removal (debumping) steps and holds His, Asn
-and Gln fixed to prevent side-chain flips. Other hydrogen positions are
-still optimized unless ``pdb2pqr_h_opt = False``. Set
-``preserve_heavy_atoms = False`` to restore the earlier v3 preparation
-with debumping and, when hydrogen optimization is enabled, flips.
+   ../science/structure
+   ../science/electrostatics
+   ../science/convergence
 
-
-Lipidic Systems Support
------------------------
-
-It is possible to run calculations on membrane proteins, and in the
-future, on lipids.  Currently only some lipids are supported (DMPC,
-POPC, POPE and cholesterol) but more will be added. To use this
-feature the user is required to name the lipids in their structures
-according to the PypKa definition.
+For the underlying method, see `Reis et al. (2020)
+<https://doi.org/10.1021/acs.jcim.0c00718>`_. For measurements specific
+to v3, see :doc:`../development/benchmark`.

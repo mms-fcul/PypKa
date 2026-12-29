@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 284" role="img" aria-labelledby="title desc">
+  <title id="title">Equal-core wall-time speedup</title>
+  <desc id="desc">Relative to v2, v3 was fastest on the largest protein, 1DP0, at 32 physical cores.</desc>
+  <rect width="720" height="284" rx="12" fill="#f5f9fa"/>
+  <g font-family="sans-serif" fill="#18364b" font-size="17">
+    <text x="25" y="32" font-weight="bold">Wall time: v2 / v3</text>
+    <text x="690" y="32" text-anchor="end">32 physical cores</text>
+    <path d="M110 48V242 M250 48V242 M390 48V242 M530 48V242 M670 48V242" stroke="#c5d6df"/>
+    <g fill="#08665e">
+      <rect x="110" y="60" width="136.5" height="28" rx="3"/>
+      <rect x="110" y="108" width="184.1" height="28" rx="3"/>
+      <rect x="110" y="156" width="166.6" height="28" rx="3"/>
+      <rect x="110" y="204" width="499.8" height="28" rx="3"/>
+    </g>
+    <g font-weight="bold">
+      <text x="25" y="80">1MUT</text><text x="258" y="80">1.95×</text>
+      <text x="25" y="128">1EX3</text><text x="306" y="128">2.63×</text>
+      <text x="25" y="176">1YPI</text><text x="289" y="176">2.38×</text>
+      <text x="25" y="224">1DP0</text><text x="622" y="224">7.14×</text>
+    </g>
+    <g text-anchor="middle">
+      <text x="110" y="264">0</text><text x="250" y="264">2×</text>
+      <text x="390" y="264">4×</text><text x="530" y="264">6×</text>
+      <text x="670" y="264">8×</text>
+    </g>
+  </g>
+</svg>
