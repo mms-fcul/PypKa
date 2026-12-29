@@ -197,6 +197,19 @@ Before you submit a pull request, check that it meets these guidelines:
 3. The pull request should work in the Pixi environment defined by the repository.
 
 
+Checking Monte Carlo stopping
+-----------------------------
+
+From the checkout, replay the calibration experiment on saved energies::
+
+    pixi run python examples/API/calibrate_mc.py --workers 4 tests/proteins/2A25_decoupledmc/energies.json
+
+The experiment tests stopping decisions on three 200,000-step trajectories
+per pH against three independent 400,000-step runs. Inspect probability
+errors, pKa deviations and ``crossings_changed`` (a crossing found in only
+one run). Steps saved are not wall-clock savings. Neither the reference
+nor the estimated standard error guarantees mixing.
+
 Deploying
 ---------
 

@@ -1,209 +1,80 @@
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mms-fcul/PypKa/blob/py39-py314-support-3.0.0a1/examples/notebook/pypka.ipynb) [![PypKa CI](https://github.com/mms-fcul/PypKa/actions/workflows/ci.yml/badge.svg)](https://github.com/mms-fcul/PypKa/actions/workflows/ci.yml) [![Documentation Status](https://readthedocs.org/projects/pypka/badge/?version=latest)](https://pypka.readthedocs.io/en/latest/?badge=latest)
+<h1 align="center">PypKa</h1>
 
-[![PyPI version](https://badge.fury.io/py/pypka.svg)](https://badge.fury.io/py/pypka)  [![PyPI - Downloads](https://img.shields.io/pypi/dm/pypKa)](https://badge.fury.io/py/pypKa)
+<p align="center">
+  <strong>Predict protein pK<sub>a</sub> values and protonation states</strong><br>
+  From the command line (CLI) or the Python API
+</p>
 
-# PypKa
+<p align="center">
+  <a href="https://github.com/mms-fcul/PypKa/actions/workflows/ci.yml?query=branch%3Apy39-py314-support-3.0.0a1"><img alt="PypKa v3 CI" src="https://github.com/mms-fcul/PypKa/actions/workflows/ci.yml/badge.svg?branch=py39-py314-support-3.0.0a1"></a>
+  <a href="docs/source/getting_started/installation.rst"><img alt="Python 3.9–3.14" src="https://img.shields.io/badge/Python-3.9%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
+  <a href="LICENSE"><img alt="License: LGPL-3.0-only" src="https://img.shields.io/badge/License-LGPL--3.0--only-08665E"></a>
+  <a href="https://colab.research.google.com/github/mms-fcul/PypKa/blob/py39-py314-support-3.0.0a1/examples/notebook/pypka.ipynb"><img alt="Open in Colab" src="https://colab.research.google.com/assets/colab-badge.svg"></a>
+</p>
 
-A python module for flexible Poisson-Boltzmann based pKa calculations with proton tautomerism
-DOI: <a href="https://doi.org/10.1021/acs.jcim.0c00718">10.1021/acs.jcim.0c00718</a>
+<p align="center">
+  <a href="https://pypka.readthedocs.io/">Documentation</a> ·
+  <a href="https://pypka.org/">Web server</a> ·
+  <a href="https://doi.org/10.1021/acs.jcim.0c00718">Paper</a>
+</p>
 
-```bibtex
-@article{reis2020jcim,
-author = {Reis, Pedro B. P. S. and Vila-Viçosa, Diogo and Rocchia, Walter and Machuqueiro, Miguel},
-title = {PypKa: A Flexible Python Module for Poisson–Boltzmann-Based pKa Calculations},
-journal = {Journal of Chemical Information and Modeling},
-volume = {60},
-number = {10},
-pages = {4442-4448},
-year = {2020},
-doi = {10.1021/acs.jcim.0c00718}
-}
-```
+PypKa combines Poisson–Boltzmann electrostatics with Monte Carlo sampling
+of interacting sites and their proton tautomers.
 
-## Documentation
+## Quick start
 
-Start with the [API and CLI examples](docs/source/getting_started/example_basic.rst)
-or the [lysozyme notebook](examples/notebook/pypka.ipynb).
-Moving from v2? The [migration guide](docs/source/getting_started/migration.rst)
-explains the new defaults and how to compare predictions.
+Until v3 is released on PyPI, use [Pixi](https://pixi.sh/) from a v3
+checkout on x86-64 Linux or WSL2. Both examples use the bundled lysozyme structure (4LZT).
 
-## Installing v3
-
-Use CPython 3.9–3.14 on x86-64 Linux with glibc 2.28 or newer, including
-Linux under WSL2. Other platforms are best effort.
-
-Run `pixi run pypka doctor` from a v3 checkout. Pixi installs the
-NextGenPB Lite wheel from PyPI. For a local PypKa wheel
-installation see the [installation guide](docs/source/getting_started/installation.rst).
-
-Once PypKa v3 is released, use `python -m pip install pypka`
-for NextGenPB Lite or `python -m pip install "pypka[delphi]"` for both solvers.
-Run `pypka doctor` to check your installation.
-
-## Development
-
-This repository is managed with [Pixi](https://pixi.sh). PDB2PQR and
-PypKa's tautomer generator run in the same Python 3 environment. The
-wheel includes the preparation tables and atom naming rules:
+### Command-line interface (CLI)
 
 ```bash
-pixi install
-pixi run test           # default suite without DelPhi
-pixi run -e delphi test # include DelPhi-specific tests
-pixi run -e delphi test_old_fast  # previous end-to-end regressions on small systems
-pixi run -e delphi test_old_full  # all previous end-to-end regressions, slow
-pixi run lint           # mypy and Ruff, also run by GitHub Actions
-pixi run format         # sort imports and format with Ruff
+pixi run pypka doctor
+pixi run pypka predict examples/API/4lzt.pdb --workers 4 --json results.json
 ```
 
-PypKa supports CPython 3.9 through 3.14. One Pixi environment is provided per
-supported version, so the test suite can be run against any of them:
+The terminal shows a pKa for each site where the titration curve crosses
+half protonation. The JSON also contains the sampled probabilities at each pH.
+Use a new output filename for each run.
 
-```bash
-pixi run -e py314 test
+### Python API
+
+Run `pixi run python` from the same directory:
+
+```python
+from pypka import Titration
+
+calculation = Titration({"structure": "examples/API/4lzt.pdb", "ncpus": 1})
+for site in calculation.results.sites:
+    print(site.site_id, site.pka, site.transitions)
 ```
 
-CLI tests run in temporary directories and compare against the checked-in
-`pKas.ngpb_lite.out` (NextGenPB Lite), `pKas.out` (DelPhi) and structure
-files beside each case's `parameters.dat`. Review
-changes to those references separately from changes to the calculation.
+## What can I do with PypKa?
 
-## Running calculations
+| Task | Result |
+| --- | --- |
+| **Predict residue pKa values** | [Site-specific predictions](docs/source/getting_started/example_basic.rst) from PDB, [mmCIF](docs/source/usage/mmcif.rst) or GROMACS structures |
+| **Estimate protonation states** | [Protonated fractions and tautomer probabilities](docs/source/usage/methods.rst) at a chosen pH |
+| **Calculate titration curves** | Site populations, [protein net charge and isoelectric point (pI)](docs/source/usage/methods.rst) |
+| **Prepare molecular dynamics inputs** | A [protonated structure](docs/source/getting_started/example_structureoutput.rst) at the target pH |
+| **Resample a pH range** | New populations from [saved energies](docs/source/usage/replay.rst) without repeating electrostatics |
+| **Share a calculation** | [JSON and CSV exports](docs/source/usage/methods.rst) plus a [run manifest](docs/source/usage/manifest.rst) with settings and software versions |
 
-```bash
-pypka doctor
-pypka validate protein.cif
-pypka predict protein.cif --workers 4 --json results.json --csv sites.csv --manifest run.json
-pypka predict --settings parameters.dat --ph 4,10
-pypka parameters.dat   # original syntax
-```
+## Installation and solvers
 
-Direct structure input selects all sites and one worker by default. Use
-`--settings` for custom parameters. `validate` runs structure preparation
-or reads saved energies without starting PB or MC. Export paths must be new.
-Use `pypka predict --help` for options.
+Supported: CPython 3.9–3.14 on x86-64 Linux with glibc 2.28 or newer.
+Preparation preserves deposited heavy-atom positions by default.
+NextGenPB Lite is the default. Periodic boundaries and nonlinear calculations
+require a licensed DelPhi installation and `pb_solver = delphi4py`.
+See [installation options](docs/source/getting_started/installation.rst).
 
-By default, PDB2PQR repairs missing atoms and optimizes hydrogens without
-debumping or flipping His, Asn or Gln side chains. Set
-`preserve_heavy_atoms = False` to restore the previous v3 preparation.
+## Citation and development
 
-Each `Titration` owns its parameters and results. Parallel solver runs use
-`forkserver` by default, or `spawn` where it is not available. In Python scripts, put the calculation under
-`if __name__ == "__main__":` as in the [API example](examples/API/run.py).
-Use `ncpus=1` for serial execution, or pass `mp_context` to `Titration`
-to use another multiprocessing context for the solver.
+Reis et al. *J. Chem. Inf. Model.* **2020**, 60, 4442–4448.
+[DOI: 10.1021/acs.jcim.0c00718](https://doi.org/10.1021/acs.jcim.0c00718)
 
-PypKa 3 uses
-[NextGenPB Lite](https://github.com/concept-lab/NextGenPB/tree/nextgenpb-lite)
-by default (`pb_solver = ngpb_lite`).
+[Contributing](CONTRIBUTING.rst) ·
+[Report an issue](https://github.com/mms-fcul/PypKa/issues)
 
-For periodic boundaries or nonlinear PB, obtain a DelPhi license, set
-`pb_solver = delphi4py` and run `pixi run -e delphi pypka parameters.dat`.
-The `pypka[delphi]` extra adds DelPhi without changing the default.
-PypKa never switches solvers automatically. Results can differ between solvers.
-
-Interaction and Monte Carlo kernels release the GIL and use up to `ncpus`
-threads sharing read-only numerical inputs. Small interaction workloads run
-serially to avoid thread overhead. Monte Carlo prepares state arrays and
-coupled pairs once per sweep, including when replaying saved energies. Each
-pH starts its own random number stream from the configured seed. When pH
-values do not divide evenly among workers, long simulations can pause and
-resume on another thread without repeating equilibration or resetting the
-random stream. The sampler caches current interaction indices, not energy
-sums, to preserve floating-point accumulation order. New saved-energy files
-include site identities and calculation metadata. Both JSON and compressed
-NPZ are supported; legacy JSON remains readable for MC sampling.
-
-### Monte Carlo early stopping
-
-The CLI and Python API default to `balanced` (0.004). Choose `conservative`
-(0.003) for a tighter target or `fast` (0.005) for a looser one. These are
-absolute Monte Carlo standard error targets, not pKa error bounds. The
-corresponding numeric values are also accepted.
-
-To reproduce fixed-length runs, set `mc_convergence = disabled` in the CLI
-settings or pass `"mc_convergence": "disabled"` in the Python parameters.
-This runs exactly `mcsteps` samples at every pH.
-
-With a mode enabled, each pH stops independently after three successful
-checks or at `mcsteps`, whichever comes first. Inspect
-`calculation.mc_steps_by_ph` for actual sample counts excluding equilibration.
-Early stopping can change probabilities, final states and pKa estimates.
-
-### Calibrating MC early stopping (experiment)
-
-Run [calibrate_mc.py](examples/API/calibrate_mc.py) on one or more saved
-energy files, for example:
-
-```sh
-python examples/API/calibrate_mc.py --workers 4 tests/proteins/2A25_decoupledmc/energies.json
-```
-
-The experiment replays hypothetical stopping decisions on three 200,000-step
-trajectories per pH (0 to 14 in steps of 0.25). After 1,000 equilibration
-steps, it estimates Monte Carlo standard errors from non-overlapping batches
-of 2,500 samples. Starting at 50,000 samples, every 5,000 steps it checks
-whether all site protonation and tautomer probabilities meet the target.
-Three consecutive passes allow stopping, at 60,000 samples or later.
-
-The reference averages three separate 400,000-step runs per pH with different
-seeds. The table reports potential sampling steps saved (not elapsed time),
-the fraction reaching the cap, maximum absolute probability errors, and
-95th-percentile and maximum absolute errors for the first pKa reported in
-both runs. `crossings_changed` counts cases where only one run found a pKa.
-The reference is itself an estimate. Batch errors cannot rule out a trapped
-chain or guarantee pKa accuracy.
-
-Input and output paths are relative to the caller's working directory.
-Each calculation uses a private temporary directory for intermediate files.
-Debug mode keeps it in a `pypka-*` subdirectory and logs its location.
-Because the external tools use the process working directory, use separate
-processes for concurrent calculations and distinct paths for requested outputs.
-
-## PKAD-R benchmark
-
-Use the [PKAD-R benchmark](./benchmarks/pkad-r/) to check changes against
-experimental pKa values and the frozen PypKa 2.10.0 predictions. The tiers
-are cumulative. The 2.10.0 baseline below includes unflagged side chains
-and termini.
-
-| Tier | Structures | Sites scored | RMSE | Shift skill |
-| --- | --- | ---: | ---: | ---: |
-| Smoke | 4LZT | 21 | 0.889 | +30.54% |
-| Development | Smoke + 3EBX, 4PTI, 1ERT, 2RN2 | 77 | 1.029 | +20.87% |
-| Validation | All 104 structures | 575 of 615 | 1.107 | +2.89% |
-
-Shift skill gives small, medium and large experimental pKa shifts equal
-weight so the many small shifts do not dominate the comparison. The
-[benchmark guide](./benchmarks/pkad-r/README.rst) explains how to rerun just
-the checkout, interpret shift response and compare with PROPKA, pKAI, pKAI+,
-DelPhiPKa, MCCE and a model-compound baseline on the same sites.
-
-## Contributing
-
-Contributions are encouraged, and they are greatly appreciated!
-
-You can contribute in many ways:
-
-* Report Bugs
-* Fix Bugs
-* Implement Features
-* Write Documentation
-* Submit Feedback
-
-For more info check [CONTRIBUTING](./CONTRIBUTING.rst)
-
-## License
-
-  pypka is distributed under a [LGPL-3.0](./LICENSE), however delphi4py depends on
-  DelPhi which is proprietary. To use DelPhi the user is required to
-  download the DelPhi license
-  [here](https://honiglab.c2b2.columbia.edu/software/cgi-bin/software.pl?input=DelPhi)
-
-  nextgenpb-lite, the default solver, is distributed under the
-  GPL-3.0-or-later.
-
-## Contacts
-
-  Please submit a github issue to report bugs and to request new features.
-  Alternatively you may find the developer [here](mailto:pdreis@fc.ul.pt). Please visit ou [website](https://mms.rd.ciencias.ulisboa.pt/) for more information.
+PypKa is [LGPL-3.0-only](LICENSE). NextGenPB Lite is GPL-3.0-or-later.
+DelPhi is [proprietary](https://honiglab.c2b2.columbia.edu/software/cgi-bin/software.pl?input=DelPhi).
