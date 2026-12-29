@@ -40,7 +40,7 @@ def check_output(actual, reference):
         ), row
 
 
-def check_cli_case(case, tmp_path, *, use_delphi=True):
+def check_cli_case(case, tmp_path, *, use_delphi=True, legacy_preparation=False):
     if use_delphi:
         pytest.importorskip("delphi4py")
     reference = FIXTURES / case
@@ -51,6 +51,7 @@ def check_cli_case(case, tmp_path, *, use_delphi=True):
     (tmp_path / settings.name).write_text(
         re.sub(r"(?m)^ncpus\s*=.*$", f"ncpus = {ncpus}", settings.read_text())
         + "\nmc_convergence = disabled\n"
+        + ("preserve_heavy_atoms = False\n" if legacy_preparation else "")
         + ("pb_solver = delphi4py\n" if use_delphi else "")
     )
     subprocess.run(

@@ -66,7 +66,7 @@ def _repair_structure(source, report):
     return molecule, definition
 
 
-def _protonate(molecule, optimize):
+def _protonate(molecule, optimize, preserve_heavy_atoms):
     from pdb2pqr import debump, hydrogens
 
     class BackboneDebump(debump.Debump):
@@ -81,13 +81,21 @@ def _protonate(molecule, optimize):
             return not conflicts or super().debump_residue(residue, conflicts)
 
     debumper = BackboneDebump(molecule)
-    debumper.debump_biomolecule()
+    if not preserve_heavy_atoms:
+        debumper.debump_biomolecule()
     molecule.add_hydrogens()
-    debumper.debump_biomolecule()
+    if not preserve_heavy_atoms:
+        debumper.debump_biomolecule()
     handler = hydrogens.HydrogenRoutines(debumper, hydrogens.create_handler())
     if optimize:
         handler.set_optimizeable_hydrogens()
-        molecule.hold_residues(None)
+        if preserve_heavy_atoms:
+            # These PDB2PQR hydrogen optimizers can also flip the heavy atoms.
+            molecule.hold_residues([
+                (r.res_seq, r.chain_id, r.ins_code)
+                for r in molecule.residues
+                if r.name in ("HIS", "ASN", "GLN")
+            ])
         handler.initialize_full_optimization()
     else:
         handler.initialize_wat_optimization()
@@ -133,12 +141,14 @@ def _apply_force_field(molecule, definition, family):
     return atoms
 
 
-def prepare_structure(source, output, family, optimize=True, report=None):
+def prepare_structure(
+    source, output, family, optimize=True, report=None, *, preserve_heavy_atoms=True
+):
     family = family.upper()
     if family not in FAMILIES.values():
         raise ValueError(f"Unsupported preparation force field: {family}")
     molecule, definition = _repair_structure(source, report)
-    _protonate(molecule, optimize)
+    _protonate(molecule, optimize, preserve_heavy_atoms)
     atoms = _apply_force_field(molecule, definition, family)
     with open(output, "w") as stream:
         for i, atom in enumerate(atoms, 1):

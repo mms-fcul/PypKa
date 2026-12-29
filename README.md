@@ -82,6 +82,10 @@ Direct structure input selects all sites and one worker by default. Use
 or reads saved energies without starting PB or MC. Export paths must be new.
 Use `pypka predict --help` for options.
 
+By default, PDB2PQR repairs missing atoms and optimizes hydrogens without
+debumping or flipping His, Asn or Gln side chains. Set
+`preserve_heavy_atoms = False` to restore the previous v3 preparation.
+
 Each `Titration` owns its parameters and results. Parallel solver runs use
 `forkserver` by default, or `spawn` where it is not available. In Python scripts, put the calculation under
 `if __name__ == "__main__":` as in the [API example](examples/API/run.py).

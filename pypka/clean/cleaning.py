@@ -112,6 +112,7 @@ def cleanPDB(
         inputpqr,
         config.pypka_params["ff_family"],
         optimize=config.pypka_params["pdb2pqr_h_opt"],
+        preserve_heavy_atoms=config.pypka_params["preserve_heavy_atoms"],
         report=report,
     )
 
@@ -128,6 +129,7 @@ def cleanPDB(
             config.pypka_params["pdb2pqr_inputfile"],
             hs_pdb,
             ff_out,
+            preserve_heavy_atoms=config.pypka_params["preserve_heavy_atoms"],
         )
 
     add_tautomers(inputpqr, chains_res, config.pypka_params["ff_family"], outputpqr)
