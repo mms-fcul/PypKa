@@ -1,9 +1,3 @@
-recommonmark
-Sphinx
-sphinxcontrib-applehelp
-sphinxcontrib-devhelp
-sphinxcontrib-htmlhelp
-sphinxcontrib-jsmath
-sphinxcontrib-qthelp
-sphinxcontrib-serializinghtml
-sphinx-rtd-theme
+Sphinx>=7.4,<9
+pydata-sphinx-theme>=0.16
+sphinx-design>=0.6
