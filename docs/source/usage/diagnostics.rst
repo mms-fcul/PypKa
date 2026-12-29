@@ -15,6 +15,13 @@ ran out before three passes. ``reached_cap`` is true whenever all
 ``mcsteps`` were used, including fixed runs and a third pass exactly at the
 cap. Checks start at 50,000 steps and repeat every 5,000.
 
+.. raw:: html
+   :file: ../figures/steps.html
+
+The earliest possible stop is 60,000 steps: the checks at 50,000,
+55,000 and 60,000 must all pass. A run that takes longer can still
+converge. Check ``status`` before interpreting the height of a bar.
+
 ``max_mcse`` is the largest estimated Monte Carlo standard error across
 site protonation and individual state probabilities. ``limiting_site_index``
 indexes ``list(calculation)`` from zero. ``limiting_state`` is either

@@ -5,6 +5,13 @@ Start from the repository root. One all-sites calculation gives both
 the protonated fraction of an individual site and the net charge of
 the protein. These quantities have different units and ranges.
 
+.. raw:: html
+   :file: ../figures/pi.html
+
+Read down the figure at pH 7. Glu35 has already lost its proton in
+almost every sample, yet lysozyme still carries a positive net charge.
+The other sites account for the difference.
+
 .. testcode::
 
    from pypka import SiteID, Titration

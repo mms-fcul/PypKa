@@ -14,6 +14,9 @@ codes. Only the first model encountered in ``_atom_site`` is used. Each
 residue keeps shared atoms and alternate location ``A`` if present, otherwise
 the alphabetically first alternate location, regardless of occupancy.
 
+.. raw:: html
+   :file: ../figures/identity.html
+
 PypKa builds a Gemmi model from one nonempty ``_atom_site`` table.
 ``_atom_site.id`` is optional. Only ``ATOM`` records participate in
 preparation. PypKa does not generate biological assemblies.

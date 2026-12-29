@@ -29,6 +29,14 @@ physical model, not a shortcut to the same pKa:
 
    [35]
 
+.. raw:: html
+   :file: ../figures/selection.html
+
+Compare the last two midpoints. Fixing Asp52 removes its ability to
+respond to Glu35. To reproduce this comparison, keep the all-sites
+run from :doc:`example_basic` and inspect ``s.pka`` for Glu35 in
+each run. Filtering the output alone leaves its midpoint unchanged.
+
 State numbers refer to the residue's tautomer definitions, not formal
 charges. Check the selected force field before choosing one. Do not
 include a fixed site in the titrating selection or use ``sites = all``

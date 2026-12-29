@@ -7,6 +7,9 @@ In Python pass ``structure`` and ``ncpus`` in the dictionary; ``sites``
 defaults to ``"all"`` on ``Titration``. Other values below are defaults
 for an isolated protein. See :doc:`cli` for overrides and exports.
 
+.. raw:: html
+   :file: ../figures/workflow.html
+
 ============================
 General Parameters
 ============================

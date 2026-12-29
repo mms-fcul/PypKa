@@ -15,6 +15,9 @@ same required parameters and replace ``save_mc_energies`` with
                             pH="5,9", pHstep=0.1))
     print(len(replay.results.samples))  # 41 pH points instead of 57
 
+.. raw:: html
+   :file: ../figures/grid.html
+
 A narrower grid may omit transitions. To estimate sampling variability
 on this grid, continue with :doc:`replicas`.
 

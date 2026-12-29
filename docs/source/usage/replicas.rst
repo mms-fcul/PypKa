@@ -15,6 +15,14 @@ seeds for the same :doc:`saved energies <replay>`. For example::
     for run in report["runs"]:
         print(run["seed"], run["mc_diagnostics"])
 
+.. raw:: html
+   :file: ../figures/replicas.html
+
+Look at His15 in ``report["sites"]``. The three estimates agree to
+within 0.01 pKa here. The spread measures sensitivity to sampling
+with the same energies; all three runs share the same structural and
+electrostatic assumptions.
+
 Supply an ordered sequence of at least two distinct signed 32-bit Python
 integers. These replace any single ``seed`` setting. The helper loads the
 JSON or NPZ file (or ``load_mc_energies_dict``) once, then runs each seed

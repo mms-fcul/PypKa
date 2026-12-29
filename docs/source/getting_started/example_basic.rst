@@ -2,13 +2,16 @@ Your first prediction: lysozyme
 ===============================
 
 Which of the two catalytic residues in hen egg-white lysozyme, Glu35 or
-Asp52, stays protonated to a higher pH? Use the bundled 4LZT structure
+Asp52, stays protonated to a higher pH? Use the bundled lysozyme structure
 to compare them **in the presence of the other titratable sites**.
 
-Run from the repository root after :doc:`installation`. With Pixi,
-prefix each command with ``pixi run``. Alternatively, download
-`4LZT <https://files.rcsb.org/download/4LZT.pdb>`_ and substitute its
-path, or use the `Colab notebook
+.. raw:: html
+   :file: ../figures/pair.html
+
+Run from the repository root after :doc:`installation`. The bundled
+``4lzt.pdb`` has **6RT3** in its PDB header. Use that file to reproduce
+the plots here. With Pixi, prefix each command with ``pixi run``.
+For a different input, try the `Colab notebook
 <https://colab.research.google.com/github/mms-fcul/PypKa/blob/py39-py314-support-3.0.0a1/examples/notebook/pypka.ipynb>`_.
 
 Command line

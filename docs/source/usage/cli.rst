@@ -23,6 +23,9 @@ warnings. Input and calculation failures return a nonzero exit status.
 Choose an output
 ----------------
 
+.. raw:: html
+   :file: ../figures/export.html
+
 .. list-table::
    :header-rows: 1
 

@@ -25,6 +25,9 @@ For periodicity in the bilayer plane, install and select licensed
 membrane normal with z. Use lipid names supported by the chosen tables.
 Do not apply a periodic membrane setup to an isolated soluble protein.
 
+.. raw:: html
+   :file: ../figures/membrane.html
+
 Try the bundled pHLIP example from the repository root. Save the following
 as ``membrane.dat``:
 
