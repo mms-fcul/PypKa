@@ -34,9 +34,6 @@ PROBE_RADIUS = 1.4
 PERFIL1 = 0.8
 PERFIL2 = 0.2
 
-# 1-norm of the residual. The energies change by less than 1e-6 kT below it.
-TOLERANCE = 1e-4
-
 # Last system solved by this process, as (geometry, mesh, system, results). It is reused if
 # only the charges change, as is the case among the tautomers of a site. If the mesh changes
 # too, as among the sites of a molecule, only the surface is reused. The results are those
@@ -386,7 +383,7 @@ class NGPBBackend(PBBackend):
             "surface_parameter": 1.4,
             "number_of_threads": 1,
             "linear_solver": "mixed",
-            "tolerance": TOLERANCE,
+            "tolerance": params["maxc"],
         }
         if mesh == "local":
             options.update(

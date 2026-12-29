@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from pypka.config import DelPhiConfig
+from pypka.config import Config, DelPhiConfig
 from pypka.pb_backends.delphi import DelPhiBackend
 
 COULOMB = 560.7  # e^2 / (4 pi eps0 kT) in Angstrom
@@ -217,6 +217,15 @@ def test_default_solver_requires_explicit_delphi_for_unsupported_modes(setting, 
         params.check_solver_support()
     params["pb_solver"] = "delphi4py"
     params.check_solver_support()
+
+
+@pytest.mark.parametrize("settings, expected", [({}, 1e-4), ({"convergence": "1e-6"}, 1e-6)])
+def test_ngpb_lite_residual_tolerance(settings, expected):
+    from pypka.pb_backends.ngpb import GRADED_RADII, NGPBBackend
+
+    config = Config({"structure": "model.pdb", "ncpus": 1, **settings}, "all")
+    options = NGPBBackend(config).get_options((0, 0, 0), "system.pqr", GRADED_RADII)
+    assert options.tolerance == expected
 
 
 def test_ngpb_lite_local_box_too_small_is_an_error():
