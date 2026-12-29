@@ -140,7 +140,9 @@ Poisson-Boltzmann Parameters
    
 .. object:: convergence=1e-4 (float)
 
-   DelPhi convergence threshold for maximum change of potential.
+   NextGenPB Lite uses this threshold for the 1-norm of the residual.
+   DelPhi uses it for the maximum change in potential. The same value
+   does not imply equivalent numerical accuracy across solvers.
     
 .. object:: scaleM=4 (float)
 
@@ -221,7 +223,7 @@ The following parameters have a different meaning or are ignored when
   :py:data:`ngpb_mesh` is local, as the size of the refined box. The refined box cannot be
   arbitrarily small compared to the molecule (lysozyme with a spacing of 0.24 A
   needs :py:data:`gsize` >= 65), otherwise PypKa stops with an error.
-* :py:data:`scaleP`, :py:data:`bndcon`, :py:data:`convergence`, :py:data:`nlit`,
+* :py:data:`scaleP`, :py:data:`bndcon`, :py:data:`nlit`,
   :py:data:`relfac`, :py:data:`relpar`, :py:data:`pbx`, :py:data:`pby`,
   :py:data:`precision` and :py:data:`nanoshaper` are ignored.
   The molecular surface is always computed by NanoShaper (SES, probe radius 1.4 A).
@@ -256,7 +258,7 @@ Monte Carlo Parameters
    available as ``calculation.mc_steps_by_ph`` in Python.
 
    A small estimated error does not guarantee mixing or bound pKa error.
-   This setting is independent of the DelPhi ``convergence`` parameter.
+   This setting is independent of the PB solver's ``convergence`` parameter.
 
 .. object:: pH='0,14' (str)
 
