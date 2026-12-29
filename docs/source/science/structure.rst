@@ -17,6 +17,9 @@ deposited structure contributes charge to the model. In particular,
 mmCIF preparation uses ATOM records, not arbitrary HETATM records.
 Check the prepared input and charge tables before interpreting a shift.
 
+.. raw:: html
+   :file: ../figures/bridges.html
+
 **Inspect uncertain coordinates.** Occupancy describes the fraction
 assigned to a crystallographic position; a B-factor describes positional
 disorder or displacement. Neither is a protonation probability. For
@@ -34,11 +37,6 @@ His, Asn and Gln during optimization to prevent side-chain flips. Other
 hydrogen positions are optimized by default. This preserves the supplied
 geometry of retained heavy atoms; it does not relax a clash or guarantee
 that the deposited orientation is correct.
-
-In the development comparison, retaining the deposited orientation
-changed the prediction for 1YMB His119 from 2.36 to 5.56 (experiment
-6.56). This example illustrates sensitivity to local geometry, not a
-guarantee that disabling flips improves every site.
 
 Inspect ``calculation.preprocessing_report`` for repaired atoms,
 excluded sites and disulfide assignments. ``save_pdb`` writes the PB

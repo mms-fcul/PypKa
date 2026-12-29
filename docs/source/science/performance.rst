@@ -4,18 +4,18 @@ Runtime and sampling
 Wall time at equal core counts
 ------------------------------
 
-The two :doc:`default workflows <../development/benchmark>` used the
+We compared v2 DelPhi (fixed focusing, fixed-length sampling) with
+v3 NextGenPB Lite (graded mesh, balanced sampling). Both used the
 same input coordinates and site selections for each protein. Each time
 is one run on AMD EPYC hardware, pinned to physical cores. The comparison
 includes preparation, PB, interactions and MC. The ratios are not
 universal speedups or estimates of scaling on a different computer.
 
-.. figure:: speed.svg
-   :alt: At 32 cores, v2 divided by v3 wall time was 1.95 for 1MUT, 2.63 for 1EX3, 2.38 for 1YPI and 7.14 for 1DP0.
-   :width: 100%
+.. raw:: html
+   :file: speed.svg
 
-   End-to-end speedup at 32 cores, calculated from unrounded times.
-   A value above one means v3 finished sooner.
+End-to-end speedup at 32 cores, calculated from unrounded times.
+A value above one means v3 finished sooner.
 
 .. list-table:: Wall seconds at 8 / 16 / 32 cores
    :header-rows: 1
@@ -61,13 +61,9 @@ changes the work, not just the implementation speed.
 Adaptive Monte Carlo
 --------------------
 
-To isolate stopping from PB, the v3 development study replayed saved
-energies from 92 proteins at 57 pH points each with the same seed.
-Balanced sampling stopped early on 5,235 of 5,244 protein/pH runs.
-It used 500,705,000 production steps versus 1,048,800,000 at a fixed
-200,000 per pH: **52.3% fewer steps**, not 52.3% less elapsed time.
-
-Across 572 common predictions the mean absolute change was 0.0031
-pKa and the maximum was 0.0154. This comparison is not a bound on
-sampling error. For a new system check :doc:`../usage/diagnostics`
+To isolate sampling time from PB, :doc:`replay the same energies
+<../usage/replay>` with ``mc_convergence = balanced`` and ``disabled``.
+Keep the pH grid, seed and production budget fixed. Compare elapsed
+time as well as steps: saving half the samples need not halve runtime.
+For a new system check :doc:`../usage/diagnostics`
 and :doc:`repeat with different seeds <../usage/replicas>`.

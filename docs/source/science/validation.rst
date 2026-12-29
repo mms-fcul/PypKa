@@ -29,7 +29,7 @@ The mean absolute differences in pKa were:
 
 Adaptive DelPhi came closest to its tighter counterpart. The v3 default
 also reduced the gap relative to v2 without using focusing. These were
-**two selected sites**, not the full benchmark. The configurations also
+**two selected sites**, not a population estimate. The configurations also
 differ in preparation or version; the differences are not estimates of
 the isolated effect of one setting.
 
@@ -38,8 +38,8 @@ At a protein dielectric of 2
 
 For 1ERT, 4LZT, 1DE3 and 1FEZ, all four runs used identical prepared
 coordinates, standard G54A7 states and 200,000 production steps per pH
-with early stopping disabled. Other physical conditions followed the
-:doc:`benchmark <../development/benchmark>` except for ``epsin = 2``.
+with early stopping disabled. The calculations used ``epsin = 2``,
+``epssol = 80``, 298 K, 0.1 M salt and pH 0–14 in steps of 0.25.
 This tests a low dielectric in static structures, **not** a CpHMD simulation.
 
 * **A:** v2 DelPhi, fixed focusing, ``1e-2``.
@@ -77,6 +77,9 @@ This tests a low dielectric in static structures, **not** a CpHMD simulation.
      - 0.294
      - 0.089
      - 0.222
+
+.. raw:: html
+   :file: ../figures/reference.html
 
 The rows use 830 non-reference states, 96,057 intersite state pairs
 and 149 of 258 sites with a pKa in range in all four runs, respectively.

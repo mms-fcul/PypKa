@@ -15,6 +15,9 @@ The resulting fraction is its titration curve. PypKa interpolates where
 this fraction crosses 0.5. That midpoint is a property of the site
 **in this system**, not the dissociation constant of an isolated amino acid.
 
+.. raw:: html
+   :file: ../figures/his.html
+
 For one independent transition, the Henderson–Hasselbalch estimate is
 
 .. math::
@@ -76,7 +79,8 @@ distribution, not the physical assumptions used to build the energies.
    ../science/structure
    ../science/electrostatics
    ../science/convergence
+   ../science/validation
+   ../science/performance
 
 For the underlying method, see `Reis et al. (2020)
-<https://doi.org/10.1021/acs.jcim.0c00718>`_. For measurements specific
-to v3, see :doc:`../development/benchmark`.
+<https://doi.org/10.1021/acs.jcim.0c00718>`_.

@@ -35,6 +35,9 @@ error on probabilities, not a pKa tolerance. A flat curve near half
 protonation converts a small change in probability into a large change
 in the interpolated crossing.
 
+.. raw:: html
+   :file: ../figures/errors.html
+
 Repeat with ``mc_convergence = disabled`` and a larger ``mcsteps`` if
 estimates vary or many pH points hit the cap. For a narrow transition,
 resample with a smaller ``pHstep``. More steps at the same pH cannot
