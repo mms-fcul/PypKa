@@ -38,8 +38,8 @@ script without starting another calculation. Use ``ncpus=1`` for serial
 execution in environments without an importable main module.
    
    
-You may also try it out on a `online notebook.
-<https://colab.research.google.com/github/mms-fcul/PypKa/blob/master/pypka/example/notebook/pypka.ipynb>`_ 
+Try the `lysozyme notebook in Google Colab
+<https://colab.research.google.com/github/mms-fcul/PypKa/blob/py39-py314-support-3.0.0a1/examples/notebook/pypka.ipynb>`_.
 
 
 

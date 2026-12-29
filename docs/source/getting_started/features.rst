@@ -12,8 +12,8 @@ easilly installed from the command line.
 Easy to Use
 -----------
 
-The `basic example <example.html>`_ provided can be effortlessly
-adjusted to your system. Although many `parameters <parameters.html>`_
+The :doc:`basic example <example_basic>` can be
+adjusted to your system. Although many :doc:`parameters <../usage/parameters>`
 can be modified by an advanced user, simple users can confidently use
 the default values.
 
