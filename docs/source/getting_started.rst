@@ -1,7 +1,7 @@
 Getting started
 ===============
 
-Start with a protein structure. For a first run, use lysozyme (4LZT)
+Start with a protein structure. For a first run, use the bundled lysozyme
 and keep the default solver. If you already use PypKa 2, check the
 changes to preparation and sampling before comparing results.
 
@@ -11,6 +11,9 @@ changes to preparation and sampling before comparing results.
    getting_started/installation
    First calculation and results <getting_started/example_basic>
    getting_started/migration
+
+.. raw:: html
+   :file: figures/sites.html
 
 Find titratable sites without running the solver
 ------------------------------------------------

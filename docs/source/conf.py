@@ -75,17 +75,20 @@ todo_include_todos = False
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
 #
-html_theme = "furo"
-html_title = f"PypKa {release}"
+html_theme = "pydata_sphinx_theme"
+html_title = "PypKa"
+html_static_path = ["_static"]
+html_css_files = ["pypka.css"]
+html_js_files = ["explore.js"]
+html_sidebars = {"index": []}
 html_theme_options = {
-    "light_css_variables": {
-        "color-brand-primary": "#08665e",
-        "color-brand-content": "#075f59",
-    },
-    "dark_css_variables": {
-        "color-brand-primary": "#70d9ca",
-        "color-brand-content": "#8de4d7",
-    },
+    "navbar_align": "left",
+    "navbar_persistent": ["search-button"],
+    "github_url": "https://github.com/mms-fcul/PypKa",
+    "secondary_sidebar_items": ["page-toc"],
+    "footer_start": ["copyright"],
+    "footer_end": [],
+    "show_prev_next": False,
 }
 
 # -- Options for HTMLHelp output ---------------------------------------

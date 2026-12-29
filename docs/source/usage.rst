@@ -1,5 +1,5 @@
-CLI and settings
-================
+Reference
+=========
 
 Use ``pypka predict protein.cif`` for an all-sites calculation with one
 worker. To customize the model, use a settings file. In Python, pass the
@@ -11,6 +11,7 @@ settings dictionary to ``Titration`` and supply the site selection separately.
    usage/parameters
    getting_started/example_full
    usage/methods
+   pypka
 
 For command examples see :doc:`getting_started/example_basic`. For class
 and method signatures see the :doc:`Python API <pypka>`.

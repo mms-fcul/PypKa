@@ -6,7 +6,6 @@ on:
       - 'docs/**'
       - 'pypka/**'
       - 'examples/**'
-      - 'benchmarks/pkad-r/README.rst'
       - 'CONTRIBUTING.rst'
       - 'pyproject.toml'
       - '.readthedocs.yaml'
