@@ -1,71 +1,95 @@
-.. toctree::
-   :maxdepth: 2
-   :caption: Content
-   :hidden:
+PypKa
+=====
 
-   self
-   usage
-   getting_started   
-   development
-   pypka
+Predict how a protein's charge changes with pH. PypKa combines
+Poisson–Boltzmann electrostatics and Monte Carlo sampling to estimate
+site pKa values, protonation states and titration curves.
+
+.. grid:: 1 2 2 2
+   :gutter: 3
+
+   .. grid-item-card:: Run your first calculation
+      :link: getting_started
+      :link-type: doc
+
+      Install PypKa and predict pKa values for lysozyme from the
+      command line or Python.
+
+   .. grid-item-card:: Prepare a simulation
+      :link: getting_started/example_structureoutput
+      :link-type: doc
+
+      Choose a pH and write a structure with protonation states
+      assigned for molecular dynamics.
+
+   .. grid-item-card:: Understand a prediction
+      :link: getting_started/features
+      :link-type: doc
+
+      See how structure preparation, electrostatics and sampling
+      affect the result.
+
+   .. grid-item-card:: Compare with experiment
+      :link: development/benchmark
+      :link-type: doc
+
+      Read the PKAD-R results, check site coverage and repeat a
+      benchmark with your checkout.
+
+**Moving from v2?** Read the :doc:`migration guide <getting_started/migration>`
+before comparing predictions. **No local installation?** Try the
+:doc:`web server <webserver>`.
+
+.. toctree::
+   :hidden:
+   :maxdepth: 2
+   :caption: Using PypKa
+
+   getting_started
+   tutorials
    webserver
+
+.. toctree::
+   :hidden:
+   :maxdepth: 2
+   :caption: Science
+
+   Scientific background <getting_started/features>
+   Validation and performance <development/benchmark>
+
+.. toctree::
+   :hidden:
+   :maxdepth: 2
+   :caption: Reference
+
+   usage
+   pypka
+   development
    useful
 
-Pypka
-=================================
+How to cite PypKa
+-----------------
 
-A python module for flexible Poisson-Boltzmann based p\ :emphasis:`K`\
-:sub:`a` calculations.
+Reis, P. B. P. S., Vila-Viçosa, D., Rocchia, W. & Machuqueiro, M.
+`PypKa: A Flexible Python Module for Poisson–Boltzmann-Based pKa Calculations
+<https://doi.org/10.1021/acs.jcim.0c00718>`_. *J. Chem. Inf. Model.*
+**60**, 4442–4448 (2020).
 
-We have implemented a flexible tool to predict Poisson-Boltzmann-based
-p\ :emphasis:`K`\ :sub:`a` values of biomolecules. This is a free and
-open source project that provides a simple, reusable and extensible
-python API and CLI for p\ :emphasis:`K`\ :sub:`a` calculations with a
-valuable trade-off between fast and accurate predictions. With PypKa
-one can enable p\ :emphasis:`K`\ :sub:`a` calculations, including
-optional proton tautomerism, within existing protocols by adding a few
-extra lines of code. PypKa supports CPU parallel computing on
-anisotropic (membrane) and isotropic (protein) systems and allows the
-user to find a balance between accuracy and speed.
+.. dropdown:: Copy BibTeX
 
-PypKa 3 uses NextGenPB Lite by default. DelPhi is available for periodic
-boundaries, nonlinear calculations and comparisons with earlier versions.
-See :doc:`getting_started/migration` before rerunning a v2 calculation.
+   .. code-block:: bibtex
 
-If you use PypKa in your research please cite the following `paper <https://doi.org/10.1021/acs.jcim.0c00718>`_:
+      @article{reis2020jcim,
+        author = {Reis, Pedro B. P. S. and Vila-Viçosa, Diogo and Rocchia, Walter and Machuqueiro, Miguel},
+        title = {PypKa: A Flexible Python Module for Poisson–Boltzmann-Based pKa Calculations},
+        journal = {Journal of Chemical Information and Modeling},
+        volume = {60},
+        number = {10},
+        pages = {4442--4448},
+        year = {2020},
+        doi = {10.1021/acs.jcim.0c00718}
+      }
 
-Reis, P. B. P. S., Vila-Viçosa, D., Rocchia, W., & Machuqueiro, M. (2020). 
-PypKa: A Flexible Python Module for Poisson–Boltzmann-Based pKa Calculations. 
-Journal of Chemical Information and Modeling, 60(10), 4442–4448.
-
-.. code-block:: bibtex
-
-   @article{reis2020jcim,
-   author = {Reis, Pedro B. P. S. and Vila-Viçosa, Diogo and Rocchia, Walter and Machuqueiro, Miguel},
-   title = {PypKa: A Flexible Python Module for Poisson–Boltzmann-Based pKa Calculations},
-   journal = {Journal of Chemical Information and Modeling},
-   volume = {60},
-   number = {10},
-   pages = {4442-4448},
-   year = {2020},
-   doi = {10.1021/acs.jcim.0c00718}
-   }
-
-
-
-=================
-Availability
-=================
-
-See :doc:`getting_started/installation` for supported platforms and solver
-options. Source code is available on `GitHub <https://github.com/mms-fcul/PypKa>`_
-under the LGPL-3.0 license.
-
-=================
-Contacts
-=================
-
-Please `submit a github issue  <https://github.com/mms-fcul/PypKa/issues/new>`_ to report bugs and to request new features.
-
-Alternatively you may find the developer `here <mailto:pdreis@ciencias.ulisboa.pt>`_ . Please visit our `website <http://mms.rd.ciencias.ulisboa.pt/>`_ for more information.
-
+PypKa is available on `GitHub <https://github.com/mms-fcul/PypKa>`_
+under the LGPL-3.0 license. Report problems in the
+`issue tracker <https://github.com/mms-fcul/PypKa/issues>`_.

@@ -34,7 +34,7 @@ extensions = [
     "sphinx.ext.ifconfig",
     "sphinx.ext.viewcode",
     "sphinx.ext.githubpages",
-    "recommonmark",
+    "sphinx_design",
 ]
 
 # Add any paths that contain templates here, relative to this directory.
@@ -49,7 +49,7 @@ exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 # You can specify multiple suffix as a list of string:
 #
 # source_suffix = ['.rst', '.md']
-source_suffix = [".rst", ".md"]
+source_suffix = [".rst"]
 
 # The master toctree document.
 master_doc = "index"
@@ -75,8 +75,18 @@ todo_include_todos = False
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
 #
-# html_theme = 'alabaster'
-html_theme = "sphinx_rtd_theme"
+html_theme = "furo"
+html_title = f"PypKa {release}"
+html_theme_options = {
+    "light_css_variables": {
+        "color-brand-primary": "#08665e",
+        "color-brand-content": "#075f59",
+    },
+    "dark_css_variables": {
+        "color-brand-primary": "#70d9ca",
+        "color-brand-content": "#8de4d7",
+    },
+}
 
 # -- Options for HTMLHelp output ---------------------------------------
 
