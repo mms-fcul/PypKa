@@ -5,6 +5,17 @@ PypKa 3 supports CPython 3.9 through 3.14 on x86-64 Linux with glibc 2.28
 or newer. On Windows use a compatible Linux distribution inside WSL2.
 Other platforms are best effort.
 
+From PyPI
+---------
+
+In a fresh virtual environment, install PypKa with NextGenPB Lite::
+
+   python -m pip install pypka==3.0.0
+   pypka doctor
+
+For both solvers, install ``"pypka[delphi]==3.0.0"`` instead.
+See the licensing requirements below before using DelPhi.
+
 From a v3 checkout
 ------------------
 
@@ -23,11 +34,11 @@ Place the PypKa release wheels in ``wheelhouse/``. pip downloads the solver
 automatically from PyPI. In a fresh virtual environment
 run the following, substituting the version of your PypKa build::
 
-   python -m pip install --only-binary=:all: --find-links=wheelhouse "pypka==3.0.0a1"
+   python -m pip install --only-binary=:all: --find-links=wheelhouse "pypka==3.0.0"
    python -m pip check
    pypka doctor
 
-Use ``pypka[delphi]==3.0.0a1`` instead to install both solvers.
+Use ``pypka[delphi]==3.0.0`` instead to install both solvers.
 No compiler or Pixi installation is needed for this route.
 
 Optional: DelPhi
@@ -41,16 +52,6 @@ set ``pb_solver = delphi4py`` in the settings and run::
 
 Installing DelPhi does not change the default. PypKa does not fall back to
 another solver automatically.
-
-Via pip
--------
-
-Once PypKa v3 is released, choose one of::
-
-   python -m pip install pypka
-   python -m pip install "pypka[delphi]"
-
-The first installs NextGenPB Lite. The second installs both solvers.
 
 Troubleshooting
 ---------------

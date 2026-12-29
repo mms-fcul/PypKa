@@ -6,10 +6,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mms-fcul/PypKa/actions/workflows/ci.yml?query=branch%3Apy39-py314-support-3.0.0a1"><img alt="PypKa v3 CI" src="https://github.com/mms-fcul/PypKa/actions/workflows/ci.yml/badge.svg?branch=py39-py314-support-3.0.0a1"></a>
+  <a href="https://github.com/mms-fcul/PypKa/actions/workflows/ci.yml?query=branch%3Amain"><img alt="PypKa v3 CI" src="https://github.com/mms-fcul/PypKa/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="docs/source/getting_started/installation.rst"><img alt="Python 3.9–3.14" src="https://img.shields.io/badge/Python-3.9%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
   <a href="LICENSE"><img alt="License: LGPL-3.0-only" src="https://img.shields.io/badge/License-LGPL--3.0--only-08665E"></a>
-  <a href="https://colab.research.google.com/github/mms-fcul/PypKa/blob/py39-py314-support-3.0.0a1/examples/notebook/pypka.ipynb"><img alt="Open in Colab" src="https://colab.research.google.com/assets/colab-badge.svg"></a>
+  <a href="https://colab.research.google.com/github/mms-fcul/PypKa/blob/main/examples/notebook/pypka.ipynb"><img alt="Open in Colab" src="https://colab.research.google.com/assets/colab-badge.svg"></a>
 </p>
 
 <p align="center">
@@ -23,14 +23,19 @@ of interacting sites and their proton tautomers.
 
 ## Quick start
 
-Until v3 is released on PyPI, use [Pixi](https://pixi.sh/) from a v3
-checkout on x86-64 Linux or WSL2. Both examples use the bundled lysozyme structure (4LZT).
+On x86-64 Linux or WSL2 with Python 3.9–3.14, install PypKa and download
+the example lysozyme structure:
+
+```bash
+python -m pip install pypka==3.0.0
+curl -fLO https://raw.githubusercontent.com/mms-fcul/PypKa/v3.0.0/examples/API/4lzt.pdb
+```
 
 ### Command-line interface (CLI)
 
 ```bash
-pixi run pypka doctor
-pixi run pypka predict examples/API/4lzt.pdb --workers 4 --json results.json
+pypka doctor
+pypka predict 4lzt.pdb --workers 4 --json results.json
 ```
 
 The terminal shows a pKa for each site where the titration curve crosses
@@ -39,12 +44,12 @@ Use a new output filename for each run.
 
 ### Python API
 
-Run `pixi run python` from the same directory:
+Run `python` from the same directory:
 
 ```python
 from pypka import Titration
 
-calculation = Titration({"structure": "examples/API/4lzt.pdb", "ncpus": 1})
+calculation = Titration({"structure": "4lzt.pdb", "ncpus": 1})
 for site in calculation.results.sites:
     print(site.site_id, site.pka, site.transitions)
 ```

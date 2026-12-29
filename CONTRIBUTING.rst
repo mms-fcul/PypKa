@@ -216,7 +216,7 @@ Deploying
 The ``PypKa distribution`` workflow builds one sdist and six x86-64 Linux
 wheels from it. It checks both installation variants in clean Python 3.9-3.14
 containers outside the source tree. Run it manually without publishing or
-push a matching version tag (e.g. ``v3.0.0a1``) for a dry run.
+push a matching version tag (e.g. ``v3.0.0``) for a dry run.
 
 To reproduce locally, start with an empty ``dist/`` and Docker running::
 

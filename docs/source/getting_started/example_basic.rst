@@ -12,7 +12,7 @@ Run from the repository root after :doc:`installation`. The bundled
 ``4lzt.pdb`` has **6RT3** in its PDB header. Use that file to reproduce
 the plots here. With Pixi, prefix each command with ``pixi run``.
 For a different input, try the `Colab notebook
-<https://colab.research.google.com/github/mms-fcul/PypKa/blob/py39-py314-support-3.0.0a1/examples/notebook/pypka.ipynb>`_.
+<https://colab.research.google.com/github/mms-fcul/PypKa/blob/main/examples/notebook/pypka.ipynb>`_.
 
 Command line
 ------------
