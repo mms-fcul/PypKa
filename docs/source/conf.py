@@ -10,10 +10,7 @@
 # add these directories to sys.path here. If the directory is relative to the
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 
-with open("../../pypka/__init__.py") as f:
-    for line in f:
-        if line.startswith("__version__"):
-            pypka_version = line.strip().split()[-1]
+from pypka import __version__ as pypka_version
 
 # -- Project information -----------------------------------------------------
 
@@ -80,11 +77,6 @@ todo_include_todos = False
 #
 # html_theme = 'alabaster'
 html_theme = "sphinx_rtd_theme"
-
-# Add any paths that contain custom static files (such as style sheets) here,
-# relative to this directory. They are copied after the builtin static files,
-# so a file named "default.css" will overwrite the builtin "default.css".
-html_static_path = ["_static"]
 
 # -- Options for HTMLHelp output ---------------------------------------
 

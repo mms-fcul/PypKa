@@ -28,8 +28,9 @@ extra lines of code. PypKa supports CPU parallel computing on
 anisotropic (membrane) and isotropic (protein) systems and allows the
 user to find a balance between accuracy and speed.
 
-PypKa is written in Python and Cython and it is integrated with the
-Poisson-Boltzmann solver DelPhi Fortran77.
+PypKa 3 uses NextGenPB Lite by default. DelPhi is available for periodic
+boundaries, nonlinear calculations and comparisons with earlier versions.
+See :doc:`getting_started/migration` before rerunning a v2 calculation.
 
 If you use PypKa in your research please cite the following `paper <https://doi.org/10.1021/acs.jcim.0c00718>`_:
 
@@ -56,12 +57,9 @@ Journal of Chemical Information and Modeling, 60(10), 4442–4448.
 Availability
 =================
 
-PypKa can be `easily installed <gettings_started/installation.html>`_ using the pip
-package manager.
-
-Source code is freely available at `GitHub <https://github.com/mms-fcul/PypKa>`_
-under the LGPL-3.0 license. The package can be installed from `PyPi
-<https://pypi.org/project/pypka/>`_.
+See :doc:`getting_started/installation` for supported platforms and solver
+options. Source code is available on `GitHub <https://github.com/mms-fcul/PypKa>`_
+under the LGPL-3.0 license.
 
 =================
 Contacts

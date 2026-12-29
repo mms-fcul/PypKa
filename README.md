@@ -1,4 +1,4 @@
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mms-fcul/PypKa/blob/master/examples/notebook/pypka.ipynb) [![PypKa CI](https://github.com/mms-fcul/PypKa/actions/workflows/ci.yml/badge.svg)](https://github.com/mms-fcul/PypKa/actions/workflows/ci.yml) [![Documentation Status](https://readthedocs.org/projects/pypka/badge/?version=latest)](https://pypka.readthedocs.io/en/latest/?badge=latest)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mms-fcul/PypKa/blob/py39-py314-support-3.0.0a1/examples/notebook/pypka.ipynb) [![PypKa CI](https://github.com/mms-fcul/PypKa/actions/workflows/ci.yml/badge.svg)](https://github.com/mms-fcul/PypKa/actions/workflows/ci.yml) [![Documentation Status](https://readthedocs.org/projects/pypka/badge/?version=latest)](https://pypka.readthedocs.io/en/latest/?badge=latest)
 
 [![PyPI version](https://badge.fury.io/py/pypka.svg)](https://badge.fury.io/py/pypka)  [![PyPI - Downloads](https://img.shields.io/pypi/dm/pypKa)](https://badge.fury.io/py/pypKa)
 
@@ -22,9 +22,10 @@ doi = {10.1021/acs.jcim.0c00718}
 
 ## Documentation
 
-Documentation can be found [here](https://pypka.readthedocs.io/en/latest/)
-
-Starting templates for the the API and CLI usage can be found [here](https://pypka.readthedocs.io/en/latest/example.html) while a online notebook is hosted at [Google Colab](https://colab.research.google.com/github/mms-fcul/PypKa/blob/master/pypka/example/notebook/pypka.ipynb)
+Start with the [API and CLI examples](docs/source/getting_started/example_basic.rst)
+or the [lysozyme notebook](examples/notebook/pypka.ipynb).
+Moving from v2? The [migration guide](docs/source/getting_started/migration.rst)
+explains the new defaults and how to compare predictions.
 
 ## Installing v3
 

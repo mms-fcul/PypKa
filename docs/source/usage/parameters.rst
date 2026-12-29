@@ -59,6 +59,12 @@ General Parameters
    PDB2PQR. To skip this step set :py:data:`clean_pdb` to False.
 	     
    CLI Syntax: yes or no
+
+.. object:: preserve_heavy_atoms=True (boolean)
+
+   During PDB2PQR preparation, skip debumping and prevent His, Asn and
+   Gln side-chain flips. Missing atoms are still repaired. Set to False
+   to allow debumping and, when hydrogen optimization is enabled, flips.
    
    
 ============================
