@@ -1,6 +1,7 @@
 # PypKa
 
-**Predict protein pKa values, protonation states and titration curves.**
+**Predict protein pKa values and protonation states from the command line (CLI) or the Python API.**
+
 PypKa combines Poisson–Boltzmann electrostatics with Monte Carlo sampling
 of interacting sites and their proton tautomers.
 
@@ -9,7 +10,7 @@ of interacting sites and their proton tautomers.
 [Moving from v2](docs/source/getting_started/migration.rst) ·
 [Web server](https://pypka.org/)
 
-## Try v3
+## Command-line interface (CLI)
 
 Until v3 is released on PyPI, use [Pixi](https://pixi.sh/) from a v3
 checkout. On x86-64 Linux (including WSL2), run this bundled lysozyme example:
@@ -23,7 +24,7 @@ The terminal shows a pKa for each site where the titration curve crosses
 half protonation. The JSON also contains the sampled probabilities at each pH.
 Use a new output filename for each run.
 
-## Python
+## Python API
 
 Run `pixi run python` from the same directory:
 
@@ -37,10 +38,13 @@ for site in calculation.results.sites:
 
 ## What can I do with PypKa?
 
-- **Start from a structure.** Read PDB, [mmCIF](docs/source/usage/mmcif.rst)
-  or GROMACS coordinates. Preparation preserves deposited heavy-atom positions by default.
+- **Predict residue pKa values** from PDB, [mmCIF](docs/source/usage/mmcif.rst)
+  or GROMACS structures. Preparation preserves deposited heavy-atom positions by default.
+- **Estimate protonation states** and tautomer probabilities at a chosen pH.
+- **Calculate titration curves** for individual sites or the whole protein
+  and estimate its isoelectric point (pI).
 - **Prepare a simulation.** [Write a protonated structure](docs/source/getting_started/example_structureoutput.rst)
-  at a chosen pH or inspect individual site populations.
+  for molecular dynamics.
 - **Explore another pH range.** [Reuse electrostatic energies](docs/source/usage/replay.rst)
   without repeating the Poisson–Boltzmann calculation.
 - **Share a calculation.** Export JSON, CSV and a [run manifest](docs/source/usage/manifest.rst)
@@ -58,7 +62,7 @@ See [installation options](docs/source/getting_started/installation.rst).
 Reis et al. *J. Chem. Inf. Model.* **2020**, 60, 4442–4448.
 [DOI: 10.1021/acs.jcim.0c00718](https://doi.org/10.1021/acs.jcim.0c00718)
 
-[PKAD-R benchmark](benchmarks/pkad-r/README.rst) · [Contributing](CONTRIBUTING.rst) ·
+[Contributing](CONTRIBUTING.rst) ·
 [Report an issue](https://github.com/mms-fcul/PypKa/issues)
 
 PypKa is [LGPL-3.0-only](LICENSE). NextGenPB Lite is GPL-3.0-or-later.
