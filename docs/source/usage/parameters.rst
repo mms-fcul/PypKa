@@ -1,5 +1,14 @@
-Input Parameters
-=================================
+Input parameters
+================
+
+For a direct CLI structure, all sites and one worker are selected for you.
+In a settings file provide ``structure``, ``ncpus`` and a site selection.
+In Python pass ``structure`` and ``ncpus`` in the dictionary; ``sites``
+defaults to ``"all"`` on ``Titration``. Other values below are defaults
+for an isolated protein. See :doc:`cli` for overrides and exports.
+
+.. raw:: html
+   :file: ../figures/workflow.html
 
 ============================
 General Parameters
@@ -9,7 +18,7 @@ General Parameters
 
    :optional: No
 
-   The input filename in Protein Data Bank or GROMACS formats
+   Input path (PDB, PQR, GROMACS GRO or :doc:`mmCIF <mmcif>`).
 
 .. object:: ncpus (int)
 
@@ -20,28 +29,31 @@ General Parameters
    blocks and Monte Carlo pH values use threads with shared read-only
    inputs. Small interaction workloads run serially.
 
-.. object:: ionicstr (float)
+.. object:: temp=298 (float)
 
-   :optional: No
+   Temperature in kelvin.
 
-   Ionic strength of the medium
+.. object:: ionicstr=0.1 (float)
+
+   Positive ionic strength in mol/L.
 
 .. object:: ffinput='GROMOS' (str)
 
    :allowed values: ('GROMOS', 'AMBER', 'CHARMM')
 
-   Forcefield of the input :py:data:`structure`. GROMOS is
-   also valid for experimentally obtained strucutures
-		    
-.. object:: ffID='G54a7' (str)
+   Input naming convention. Use GROMOS for standard experimental
+   structures. This setting does not choose the PB charge database.
 
-   :allowed values: ('G54A7')
-      
-   For the time being, only GROMOS54a7 based charged and radii are
-   allowed.  In the future more forcefields will be added.
+.. object:: ffID='G54A7' (str)
+
+   :allowed values: ('G54A7', 'CHARMM36m', 'AMBER14SB')
+
+   Selects the charge, radius and state tables. Keep the same tables
+   when testing sensitivity to another parameter. Output naming is
+   specified separately by ``structure_output``.
 		    
 
-.. object:: sites='all' (str)
+.. object:: sites
 
    CLI example::
 
@@ -49,9 +61,15 @@ General Parameters
 
    API example::
 
-       sites = {'A': ('1N', '18', '35', '48', '66', '129C')}
+       sites = {'A': ['1N', '18', '35', '48', '66', '129C']}
        if __name__ == "__main__":
            Titration(parameters, sites=sites)
+
+   See :doc:`../getting_started/selection` for fixed states and termini.
+
+.. object:: ser_thr_titration=True (boolean)
+
+   Include serine and threonine in automatic site discovery.
 
 .. object:: clean_pdb=True (boolean)
 
@@ -59,6 +77,11 @@ General Parameters
    PDB2PQR. To skip this step set :py:data:`clean_pdb` to False.
 	     
    CLI Syntax: yes or no
+
+.. object:: pdb2pqr_h_opt=True (boolean)
+
+   Optimize hydrogen positions during preparation. This is distinct
+   from deciding whether heavy atoms may move.
 
 .. object:: preserve_heavy_atoms=True (boolean)
 
@@ -71,19 +94,17 @@ General Parameters
 Poisson-Boltzmann Parameters
 ============================
 
-.. object:: epsin (float)
-
-   :optional: No
+.. object:: epsin=20 (float)
 
    Internal dielectric to be used in the PB calculations.
 
-.. object:: pbc_dimensions (int)
+.. object:: pbc_dimensions=0 (int)
 
-   :optional: No
    :allowed values: (0, 2)
 
    Number of dimensions with periodic boundaries. Use 0 for solvated
-   proteins and 2 for lipidic systems.
+   proteins and 2 for :doc:`periodic membranes <../getting_started/example_mdinput>`
+   with DelPhi.
 
 .. object:: gsize=81 (int)
 
@@ -129,7 +150,7 @@ Poisson-Boltzmann Parameters
 
    DelPhi spectral radius.
    
-.. object:: nonit=0 (float)
+.. object:: nonit=0 (int)
 
    DelPhi number of non-linear iterations.
 
@@ -210,12 +231,12 @@ Poisson-Boltzmann Parameters
    1. graded: the mesh spacing is 1/:py:data:`scaleM` within 4 A of the atoms of the
       titrating site that are charged in any of its tautomers, twice that within 8 A,
       four times that within 12 A, and at most 2 A in the rest of the molecule. These
-      distances are 2, 4 and 8 A for the model compounds. It is about three times
-      faster than local, with equivalent pKas.
+      distances are 2, 4 and 8 A for the model compounds. Changing the mesh
+      can change both runtime and predicted pKas.
    2. local: only a box of :py:data:`gsize` - 1 grid spacings around the titrating
       site is meshed with a spacing of 1/:py:data:`scaleM`.
    3. octree: the whole molecule is meshed with that spacing. It is considerably
-      slower for large proteins and gives similar pKas.
+      slower for large proteins.
 
 .. _ngpb-lite:
 
@@ -229,7 +250,8 @@ The following parameters have a different meaning or are ignored when
   :py:data:`ngpb_mesh` is local, as the size of the refined box. The refined box cannot be
   arbitrarily small compared to the molecule (lysozyme with a spacing of 0.24 A
   needs :py:data:`gsize` >= 65), otherwise PypKa stops with an error.
-* :py:data:`scaleP`, :py:data:`bndcon`, :py:data:`nlit`,
+* :py:data:`adaptive_focusing`, :py:data:`grid_fill`, :py:data:`scaleP`,
+  :py:data:`bndcon`, :py:data:`nlit`, :py:data:`nlit_fine`,
   :py:data:`relfac`, :py:data:`relpar`, :py:data:`pbx`, :py:data:`pby`,
   :py:data:`precision` and :py:data:`nanoshaper` are ignored.
   The molecular surface is always computed by NanoShaper (SES, probe radius 1.4 A).
@@ -240,9 +262,14 @@ The following parameters have a different meaning or are ignored when
 ============================
 Monte Carlo Parameters
 ============================
-.. object:: seed (int)
+.. object:: seed=1234567 (int)
 
-   Seed for the MC random generator
+   Seed for the MC random generator. Compare :doc:`replicas` to
+   check sensitivity to this choice.
+
+.. object:: eqsteps=1000 (int)
+
+   Equilibration steps before production sampling at each pH.
 
 .. object:: mcsteps=200000 (int)
 
@@ -286,4 +313,18 @@ Monte Carlo Parameters
    first step at or above the upper bound. A requested structure at an
    intermediate pH adds a sample. Interpolation uses the actual spacing
    between consecutive samples.
+
+==================
+Outputs and replay
+==================
+
+``output`` writes the pKa summary, ``titration_output`` the per-site
+curves and ``titration_curve`` the net charge curve. Set
+``isoelectric_point = yes`` to request a pI calculation; net charge
+and pI require all sites.
+Use :doc:`structure_output <../getting_started/example_structureoutput>`
+for a protonated structure, or ``save_pdb`` for the PB input.
+
+``save_mc_energies`` and ``load_mc_energies`` take JSON or NPZ paths.
+See :doc:`replay` for provenance and limitations.
     

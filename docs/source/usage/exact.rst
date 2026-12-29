@@ -16,6 +16,9 @@ single pH. For example, a two-state site with pKa 4 at pH 5::
     result = exact_mc(prepared, 5.0, max_configurations=100)
     print(result.mean_occupancy[0])  # approximately 1/11
 
+.. raw:: html
+   :file: ../figures/exact.html
+
 Energies and interactions are already in units of kT. Each occupied
 proton adds ``ln(10) * pH`` to the reduced energy. Every distinct site
 pair contributes once through the interaction lookup, regardless of
