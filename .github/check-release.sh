@@ -7,9 +7,6 @@ python_version=${1:?Specify a Python version, e.g. 3.12}
 mounts=()
 if [[ -z ${PYPI_VERSION:-} ]]; then
     mounts+=(-v "$PWD/dist:/dist:ro")
-    if [[ -n ${SOLVER_WHEELS:-} ]]; then
-        mounts+=(-v "$SOLVER_WHEELS:/solver:ro")
-    fi
 fi
 docker run --rm -i --platform linux/amd64 -w /check -e PYPI_VERSION \
     -v "$PWD/tests:/check/tests:ro" -v "$PWD/.github/check_wheel.py:/check/check_wheel.py:ro" \
@@ -24,9 +21,6 @@ else
     [[ ${#wheels[@]} == 1 && -f ${wheels[0]} ]]
     package=${wheels[0]}
     version=
-    if [[ -d /solver ]]; then
-        export PIP_FIND_LINKS=/solver
-    fi
 fi
 python -m pip install "$package$version"
 python -m pip check

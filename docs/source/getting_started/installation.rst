@@ -8,10 +8,9 @@ Other platforms are best effort.
 From a v3 checkout
 ------------------
 
-`NextGenPB Lite <https://github.com/concept-lab/NextGenPB/tree/nextgenpb-lite>`_
-is the default solver (GPL-3.0-or-later). Until its wheels are published,
-use `Pixi <https://pixi.sh>`_ from the v3 checkout. Pixi supplies the build
-tools and builds the pinned solver on first installation::
+`NextGenPB Lite <https://pypi.org/project/nextgenpb-lite/>`_
+is the default solver (GPL-3.0-or-later). From a v3 checkout,
+`Pixi <https://pixi.sh>`_ builds PypKa and installs the solver wheel from PyPI::
 
    pixi install
    pixi run pypka doctor
@@ -20,8 +19,8 @@ tools and builds the pinned solver on first installation::
 From local wheels
 -----------------
 
-If you have the PypKa release artifacts and the NextGenPB Lite wheel,
-place the wheels together in ``wheelhouse/``. In a fresh virtual environment
+Place the PypKa release wheels in ``wheelhouse/``. pip downloads the solver
+automatically from PyPI. In a fresh virtual environment
 run the following, substituting the version of your PypKa build::
 
    python -m pip install --only-binary=:all: --find-links=wheelhouse "pypka==3.0.0a1"
@@ -46,7 +45,7 @@ another solver automatically.
 Via pip
 -------
 
-Once v3 and its solver wheels are published, choose one of::
+Once PypKa v3 is released, choose one of::
 
    python -m pip install pypka
    python -m pip install "pypka[delphi]"
@@ -58,5 +57,5 @@ Troubleshooting
 
 If pip reports no matching binary distribution, check ``python --version``,
 ``uname -m`` and ``ldd --version``. Upgrade pip in your virtual environment
-and check that the wheel directory contains the solver and a PypKa wheel
-matching your Python version. On WSL2 run these commands inside Linux.
+and, for local installs, check that the PypKa wheel matches your Python
+version. On WSL2 run these commands inside Linux.
