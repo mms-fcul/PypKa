@@ -5,8 +5,7 @@ Set ``structure`` to a ``.cif`` or ``.mmcif`` file, for example::
 
     from pypka import Titration
 
-    calculation = Titration(dict(structure="protein.cif", epsin=15,
-                                 ionicstr=0.1, pbc_dimensions=0, ncpus=1))
+    calculation = Titration(dict(structure="protein.cif", ncpus=1))
 
 Use the author chain IDs and residue numbers when selecting sites. PypKa
 prefers ``auth_*`` identifiers for chains, residues and atoms, falling back

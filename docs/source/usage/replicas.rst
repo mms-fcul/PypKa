@@ -6,7 +6,7 @@ seeds for the same :doc:`saved energies <replay>`. For example::
 
     from pypka.mc.replicas import run_replicas
 
-    parameters = dict(structure="protein.pdb", epsin=15, ionicstr=0.1,
+    parameters = dict(structure="examples/API/4lzt.pdb", epsin=20, ionicstr=0.1,
                       pbc_dimensions=0, ncpus=1, pH="5,9", pHstep=0.1,
                       load_mc_energies="energies.json")
     report = run_replicas(parameters, seeds=[11, 23, 37])

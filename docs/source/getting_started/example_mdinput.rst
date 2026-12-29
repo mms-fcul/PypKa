@@ -1,25 +1,55 @@
-Using a MD structure
-========================
+MD snapshots and membrane proteins
+==================================
 
-In this example we are calculating the p\ :emphasis:`K`\ \ :sub:`a`\  values for all titrable residues using a molecular dynamics generated structure.
-The argument :code:`ffinput` needs to be set to the appropriate nomenclature scheme.
+For a soluble protein snapshot, make molecules whole before export.
+Set ``ffinput`` to match the input names; ``ffID`` independently chooses
+the electrostatic parameters. For example, for AMBER names and AMBER14SB
+parameters, use::
 
+   structure = snapshot.pdb
+   ncpus = 4
+   sites = all
+   ffinput = AMBER
+   ffID = AMBER14SB
+   pbc_dimensions = 0
+
+Run ``pypka validate --settings snapshot.dat --strict`` before prediction.
+Check the selected chains and repaired atoms. A snapshot is a single
+conformation, not a trajectory average.
+
+Periodic membranes
+------------------
+
+For periodicity in the bilayer plane, install and select licensed
+:doc:`DelPhi <installation>`. Check the box dimensions and align the
+membrane normal with z. Use lipid names supported by the chosen tables.
+Do not apply a periodic membrane setup to an isolated soluble protein.
+
+Try the bundled pHLIP example from the repository root. Save the following
+as ``membrane.dat``:
 
 .. code-block:: text
-   :caption: parameters.dat
-      
-   structure       = amber.pdb     # Input structure file name
-   ncpus           = -1            # Maximum workers (-1 for physical CPU count)
-   epsin           = 15            # Dielectric constant of the protein
-   ionicstr        = 0.1           # Ionic strength of the medium (M)
-   pbc_dimensions  = 0             # PB periodic boundary conditions (0 for solvated proteins and 2 for lipidic systems)
-   sites           = all           # Titrate all available sites
-   output          = pKas.out      # pKa values output file
-   ffinput         = AMBER         # Input structure nomenclature scheme ("AMBER", "CHARMM", "GROMOS")
 
-To run the simulation execute the following command:
+   structure = tests/pHLIP/pHLIP_gro/pHLIP.gro
+   clean_pdb = no
+   ncpus = 4
+   sites_A = 769N, 770, 771, 782, 793, 799, 801, 802, 804C
+   pb_solver = delphi4py
+   pbc_dimensions = 2
+   pbx = yes
+   pby = yes
+   gsize = 131
+   pH = 7
 
 .. code-block:: bash
 
-   python3 -m pypka parameters.dat
+   pixi run -e delphi pypka validate --settings membrane.dat --strict
+   pixi run -e delphi pypka predict --settings membrane.dat --manifest membrane.json
 
+This particular GRO file already contains PypKa tautomer names. Repeating
+PDB2PQR preparation would discard sites. Check that all nine selected sites
+appear; do not skip cleaning for an unprepared experimental structure.
+This is an input example, not a calibrated membrane protocol. For two
+periodic dimensions the defaults change to ``nonit = 5``, ``relfac = 0.2``
+and ``cutoff = 5`` unless explicitly overridden. Record your box, grid,
+dielectrics and salt concentration before comparing systems.

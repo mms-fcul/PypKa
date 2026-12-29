@@ -13,7 +13,8 @@ Save a portable record alongside the results of a ``Titration``::
     )
 
 Schema version 1 records Python and package versions, the selected sites,
-the effective calculation and DelPhi settings, the Monte Carlo seed and pH
+the effective calculation and PB settings (the ``delphi`` key covers
+both solvers), the Monte Carlo seed and pH
 grid, and per-pH diagnostics. Diagnostics use string keys such as ``"7.0"``.
 Export before modifying the calculation's settings.
 
