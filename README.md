@@ -15,7 +15,6 @@
 <p align="center">
   <a href="https://pypka.readthedocs.io/">Documentation</a> ·
   <a href="https://pypka.org/">Web server</a> ·
-  <a href="docs/source/getting_started/migration.rst">Moving from v2</a> ·
   <a href="https://doi.org/10.1021/acs.jcim.0c00718">Paper</a>
 </p>
 
