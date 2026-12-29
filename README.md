@@ -54,12 +54,12 @@ for site in calculation.results.sites:
 
 | Task | Result |
 | --- | --- |
-| **Predict residue pKa values** | Site-specific predictions from PDB, [mmCIF](docs/source/usage/mmcif.rst) or GROMACS structures |
-| **Estimate protonation states** | Protonated fractions and tautomer probabilities at a chosen pH |
-| **Calculate titration curves** | Site populations, protein net charge and isoelectric point (pI) |
+| **Predict residue pKa values** | [Site-specific predictions](docs/source/getting_started/example_basic.rst) from PDB, [mmCIF](docs/source/usage/mmcif.rst) or GROMACS structures |
+| **Estimate protonation states** | [Protonated fractions and tautomer probabilities](docs/source/usage/methods.rst) at a chosen pH |
+| **Calculate titration curves** | Site populations, [protein net charge and isoelectric point (pI)](docs/source/usage/methods.rst) |
 | **Prepare molecular dynamics inputs** | A [protonated structure](docs/source/getting_started/example_structureoutput.rst) at the target pH |
 | **Resample a pH range** | New populations from [saved energies](docs/source/usage/replay.rst) without repeating electrostatics |
-| **Share a calculation** | JSON, CSV and a [run manifest](docs/source/usage/manifest.rst) with settings and software versions |
+| **Share a calculation** | [JSON and CSV exports](docs/source/usage/methods.rst) plus a [run manifest](docs/source/usage/manifest.rst) with settings and software versions |
 
 ## Installation and solvers
 
