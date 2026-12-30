@@ -1,4 +1,5 @@
 import math
+import platform
 import sys
 from multiprocessing import get_context
 from pathlib import Path
@@ -209,14 +210,38 @@ def test_grid_fill_and_limit(delphi_backend):
     assert params.focusing_scales == pytest.approx((0.1, 0.5, 4))
 
 
+@pytest.mark.parametrize(
+    "machine, hint",
+    [
+        ("x86_64", r"pypka\[delphi\].*pb_solver = delphi4py"),
+        ("aarch64", r"pb_solver = delphi4py\) is only available on x86-64 Linux"),
+    ],
+)
 @pytest.mark.parametrize("setting, value", [("pbc_dim", 2), ("nonit", 1)])
-def test_default_solver_requires_explicit_delphi_for_unsupported_modes(setting, value):
+def test_default_solver_requires_explicit_delphi_for_unsupported_modes(
+    setting, value, machine, hint, monkeypatch
+):
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(platform, "machine", lambda: machine)
     params = DelPhiConfig()
     params[setting] = value
-    with pytest.raises(ValueError, match=r"pypka\[delphi\].*pb_solver = delphi4py"):
+    with pytest.raises(ValueError, match=hint):
         params.check_solver_support()
     params["pb_solver"] = "delphi4py"
     params.check_solver_support()
+
+
+@pytest.mark.parametrize(
+    "machine, hint",
+    [("x86_64", r'pip install "pypka\[delphi\]"'), ("aarch64", "only available on x86-64 Linux")],
+)
+def test_missing_delphi_hint_depends_on_platform(machine, hint, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(platform, "machine", lambda: machine)
+    monkeypatch.setitem(sys.modules, "delphi4py", None)
+    backend = DelPhiBackend(SimpleNamespace(delphi_params=DelPhiConfig(), debug=False))
+    with pytest.raises(ImportError, match=hint):
+        backend.create_molecule("in.crg", "in.siz", "in.pdb", "LOG")
 
 
 @pytest.mark.parametrize("settings, expected", [({}, 1e-4), ({"convergence": "1e-6"}, 1e-6)])

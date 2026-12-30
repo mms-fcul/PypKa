@@ -1,3 +1,12 @@
+import platform
+import sys
+
+
+def delphi_supported():
+    """delphi4py only publishes x86-64 Linux wheels."""
+    return sys.platform == "linux" and platform.machine() == "x86_64"
+
+
 def get_backend(config):
     """Returns the Poisson-Boltzmann backend of a calculation.
 

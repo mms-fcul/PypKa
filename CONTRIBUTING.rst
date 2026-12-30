@@ -135,7 +135,8 @@ Ready to contribute? Here's how to set up `pypka` for local development.
     $ pixi install
 
    Pixi installs the pinned NextGenPB Lite wheel from PyPI.
-   The ``delphi`` environment also installs the optional DelPhi backend.
+   The ``delphi`` environment also installs the optional DelPhi backend
+   and is only available on x86-64 Linux.
 
 4. Create a branch for local development::
 
@@ -149,7 +150,8 @@ Ready to contribute? Here's how to set up `pypka` for local development.
     $ pixi run lint
     $ pixi run test
 
-   GitHub Actions runs the same tests on Python 3.9 through 3.14. To reproduce one
+   GitHub Actions runs the same tests on Python 3.9 through 3.14 on x86-64
+   and ARM64 (aarch64) Linux; the ``delphi`` job runs on x86-64 only. To reproduce one
    job, run ``pixi run --locked -e py312 test``. Run
    ``pixi run --locked -e delphi test`` to include the DelPhi regressions.
    Each job also checks the installed wheel with
@@ -214,17 +216,25 @@ Deploying
 ---------
 
 The ``PypKa distribution`` workflow builds one sdist and six x86-64 Linux
-wheels from it. It checks both installation variants in clean Python 3.9-3.14
-containers outside the source tree. Run it manually without publishing or
-push a matching version tag (e.g. ``v3.0.0``) for a dry run.
+wheels from it, then six ARM64 (aarch64) Linux wheels from the same sdist
+on an ARM64 runner. On each architecture it checks the default installation
+in clean Python 3.9-3.14 containers outside the source tree; x86-64 also
+checks the optional DelPhi installation. Run it manually without publishing or
+push a matching version tag (e.g. ``v3.1.0``) for a dry run.
 
 To reproduce locally, start with an empty ``dist/`` and Docker running::
 
     $ bash .github/build-release.sh
     $ bash .github/check-release.sh 3.12
 
+Both scripts target the host architecture. Pass an sdist to
+``build-release.sh`` to build only the wheels from it, as the workflow does
+on ARM64. Set ``RELEASE_ARCH=aarch64`` or ``RELEASE_ARCH=x86_64`` to build
+and check the other architecture under emulation, which needs QEMU
+registered with Docker.
+
 The release checks install the local PypKa wheel with binary dependencies
-from PyPI and test both the default and optional DelPhi installations.
+from PyPI and test the default and, on x86-64, the optional DelPhi installations.
 
 For publication, configure a protected ``pypi`` GitHub environment with
 required reviewers and register ``distribution.yml`` as a PyPI Trusted

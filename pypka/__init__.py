@@ -1,6 +1,6 @@
 __author__ = "Pedro B. P. S. Reis"
 __email__ = "pdreis@fc.ul.pt"
-__version__ = "3.0.0"
+__version__ = "3.1.0"
 
 from .main import Titration, getTitrableSites
 from .molecule import Molecule
