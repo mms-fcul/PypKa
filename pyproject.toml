@@ -1,6 +1,6 @@
 [project]
 name = "pypka"
-version = "3.0.0"
+version = "3.1.0"
 description = "A python module for flexible Poisson-Boltzmann based pKa calculations with proton tautomerism"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.9,<3.15"
@@ -24,7 +24,7 @@ dependencies = [
   "psutil",
   "rich>=13",
   "rich-argparse>=1.5",
-  "nextgenpb-lite==1.0.0",
+  "nextgenpb-lite==1.0.1",
   "gemmi>=0.7.5,<0.8",
   "pdb2pqr==3.6.2; python_version < '3.10'",
   "pdb2pqr==3.8.0; python_version >= '3.10'",
@@ -83,6 +83,10 @@ pypka = [
 
 [tool.pixi.workspace]
 channels = ["conda-forge"]
+platforms = ["linux-64", "linux-aarch64"]
+
+# delphi4py only publishes x86-64 wheels.
+[tool.pixi.feature.delphi]
 platforms = ["linux-64"]
 
 [tool.pixi.feature.runtime.dependencies]

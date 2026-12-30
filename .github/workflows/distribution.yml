@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   build:
+    name: Build (x86_64)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -34,17 +35,40 @@ jobs:
       - run: bash .github/build-release.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: distributions
+          name: distributions-x86_64
+          path: dist/
+          if-no-files-found: error
+
+  build-aarch64:
+    name: Build (aarch64)
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions-x86_64
+          path: x86_64
+      # Build the ARM64 wheels from the sdist that will be published.
+      - run: bash .github/build-release.sh x86_64/*.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distributions-aarch64
           path: dist/
           if-no-files-found: error
 
   install:
-    needs: build
-    runs-on: ubuntu-24.04
+    name: Install (Python ${{ matrix.python }}, ${{ matrix.runner }})
+    needs: [build, build-aarch64]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
         python: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14']
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +76,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: distributions
+          pattern: distributions-*
+          merge-multiple: true
           path: dist
       - run: bash .github/check-release.sh "${{ matrix.python }}"
 
@@ -66,14 +91,20 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: distributions
+          pattern: distributions-*
+          merge-multiple: true
           path: dist
       - uses: pypa/gh-action-pypi-publish@release/v1
 
   verify-pypi:
+    name: Verify PyPI (${{ matrix.runner }})
     needs: [build, publish]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
     steps:
       - uses: actions/checkout@v4
         with:

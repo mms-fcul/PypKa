@@ -5,6 +5,7 @@ from math import ceil
 import numpy as np
 
 from pypka.log import checkDelPhiErrors
+from pypka.pb_backends import delphi_supported
 from pypka.pb_backends.base import PBBackend
 from pypka.pb_backends.exit_guard import set_running
 
@@ -37,9 +38,12 @@ class DelPhiBackend(PBBackend):
         except ModuleNotFoundError as err:
             if err.name != "delphi4py":
                 raise
+            if delphi_supported():
+                hint = 'Install it with pip install "pypka[delphi]".'
+            else:
+                hint = "It is only available on x86-64 Linux."
             raise ImportError(
-                'pb_solver = delphi4py requires the optional DelPhi backend. '
-                'Install it with pip install "pypka[delphi]".'
+                f"pb_solver = delphi4py requires the optional DelPhi backend. {hint}"
             ) from err
 
         params = self.config.delphi_params

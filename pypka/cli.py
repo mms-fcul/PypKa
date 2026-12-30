@@ -13,6 +13,7 @@ from pypka import __version__
 from pypka.config import SITE_PARAMETER, validate_fixed_sites, validate_sites
 from pypka.main import Titration, validate_inputs
 from pypka.manifest import build_manifest
+from pypka.pb_backends import delphi_supported
 
 Sites = Union[Literal["all"], dict[str, list[str]]]
 States = dict[Union[int, str], int]
@@ -192,7 +193,8 @@ def _doctor() -> None:
         except metadata.PackageNotFoundError:
             if package != "delphi4py":
                 raise
-            print("delphi4py: not installed (optional)")
+            note = "optional" if delphi_supported() else "x86-64 Linux only"
+            print(f"delphi4py: not installed ({note})")
             continue
         import_module(package.replace("-", "_"))
         print(f"{package}: {version}")

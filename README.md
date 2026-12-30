@@ -23,12 +23,12 @@ of interacting sites and their proton tautomers.
 
 ## Quick start
 
-On x86-64 Linux or WSL2 with Python 3.9–3.14, install PypKa and download
-the example lysozyme structure:
+On x86-64 or ARM64 (aarch64) Linux or WSL2 with Python 3.9–3.14, install
+PypKa and download the example lysozyme structure:
 
 ```bash
-python -m pip install pypka==3.0.0
-curl -fLO https://raw.githubusercontent.com/mms-fcul/PypKa/v3.0.0/examples/API/4lzt.pdb
+python -m pip install pypka==3.1.0
+curl -fLO https://raw.githubusercontent.com/mms-fcul/PypKa/v3.1.0/examples/API/4lzt.pdb
 ```
 
 ### Command-line interface (CLI)
@@ -67,10 +67,11 @@ for site in calculation.results.sites:
 
 ## Installation and solvers
 
-Supported: CPython 3.9–3.14 on x86-64 Linux with glibc 2.28 or newer.
+Supported: CPython 3.9–3.14 on x86-64 or ARM64 (aarch64) Linux with glibc
+2.28 or newer.
 Preparation preserves deposited heavy-atom positions by default.
 NextGenPB Lite is the default. Periodic boundaries and nonlinear calculations
-require a licensed DelPhi installation and `pb_solver = delphi4py`.
+require a licensed DelPhi installation (x86-64 only) and `pb_solver = delphi4py`.
 See [installation options](docs/source/getting_started/installation.rst).
 
 ## Citation and development

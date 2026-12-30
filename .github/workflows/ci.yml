@@ -30,13 +30,18 @@ jobs:
       - run: pixi run --locked -e py312 lint
 
   test:
-    name: Test (${{ matrix.environment }})
-    runs-on: ubuntu-24.04
+    name: Test (${{ matrix.environment }}, ${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
         environment: [py39, py310, py311, py312, py313, py314, delphi]
+        exclude:
+          # delphi4py only publishes x86-64 wheels.
+          - runner: ubuntu-24.04-arm
+            environment: delphi
     env:
       PIXI_ENV: ${{ matrix.environment }}
     steps:

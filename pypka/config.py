@@ -18,6 +18,7 @@ from pypka.constants import (
     PB_SOLVERS,
     TITRABLETAUTOMERS,
 )
+from pypka.pb_backends import delphi_supported
 from pypka.site_id import SiteID
 
 logger = logging.getLogger(__name__)
@@ -794,7 +795,10 @@ class DelPhiConfig(ParametersDict):
         if self["pb_solver"] != "ngpb_lite":
             return
 
-        hint = ' Install with pip install "pypka[delphi]" and set pb_solver = delphi4py.'
+        if delphi_supported():
+            hint = ' Install with pip install "pypka[delphi]" and set pb_solver = delphi4py.'
+        else:
+            hint = " DelPhi (pb_solver = delphi4py) is only available on x86-64 Linux."
         if self["pbc_dim"] == 2:
             raise ValueError(
                 'pb_solver "ngpb_lite" does not support periodic boundary '
