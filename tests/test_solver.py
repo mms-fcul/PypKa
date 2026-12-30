@@ -98,9 +98,15 @@ def delphi_backend():
     return DelPhiBackend(config)
 
 
-def test_missing_delphi_requests_extra(delphi_backend, monkeypatch):
+@pytest.mark.parametrize(
+    "machine, hint",
+    [("x86_64", r'pip install "pypka\[delphi\]"'), ("aarch64", "only available on x86-64 Linux")],
+)
+def test_missing_delphi_requests_extra(delphi_backend, machine, hint, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(platform, "machine", lambda: machine)
     monkeypatch.setitem(sys.modules, "delphi4py", None)
-    with pytest.raises(ImportError, match=r"pip install .*pypka\[delphi\]"):
+    with pytest.raises(ImportError, match=hint):
         delphi_backend.create_molecule("crg", "siz", "input.pdb", "LOG_read")
 
 
@@ -229,19 +235,6 @@ def test_default_solver_requires_explicit_delphi_for_unsupported_modes(
         params.check_solver_support()
     params["pb_solver"] = "delphi4py"
     params.check_solver_support()
-
-
-@pytest.mark.parametrize(
-    "machine, hint",
-    [("x86_64", r'pip install "pypka\[delphi\]"'), ("aarch64", "only available on x86-64 Linux")],
-)
-def test_missing_delphi_hint_depends_on_platform(machine, hint, monkeypatch):
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr(platform, "machine", lambda: machine)
-    monkeypatch.setitem(sys.modules, "delphi4py", None)
-    backend = DelPhiBackend(SimpleNamespace(delphi_params=DelPhiConfig(), debug=False))
-    with pytest.raises(ImportError, match=hint):
-        backend.create_molecule("in.crg", "in.siz", "in.pdb", "LOG")
 
 
 @pytest.mark.parametrize("settings, expected", [({}, 1e-4), ({"convergence": "1e-6"}, 1e-6)])
